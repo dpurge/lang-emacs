@@ -23,6 +23,9 @@
 (require 'pyim nil t)
 (require 'pyim-basedict nil t)
 
+;; (require 'chinese-wubi)
+;; (register-input-method "chinese-wubi" "Chinese-GB" 'quail-use-package "wubi" "wubi")
+
 ;; Keyboard-centric user interface
 (setq inhibit-startup-message t)
 (tool-bar-mode -1)
