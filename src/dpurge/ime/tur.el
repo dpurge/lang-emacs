@@ -1,3 +1,5 @@
+;;; -*- lexical-binding: t; -*-
+
 (require 'quail)
 
 (quail-define-package
