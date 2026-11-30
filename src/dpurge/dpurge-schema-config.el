@@ -1,6 +1,6 @@
 ;;; dpurge-schema-config.el --- Structured block schemas -*- lexical-binding: t; -*-
 
-(defconst dpurge-markdown-block-schemas
+(defconst dpurge-field-block-schemas
   '((vocabulary :transitions ((phrase . grammar)
                               (grammar . transcription)
                               (transcription . translation)

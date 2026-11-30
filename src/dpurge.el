@@ -1,3 +1,5 @@
+;;; -*- lexical-binding: t; -*-
+
 ;; define and initialise package repositories
 (require 'package)
 (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)

@@ -9,6 +9,14 @@
               (grammar :input-method nil)
               (translation :input-method nil)
               (notes :input-method nil)))
+    (("arb" "arab")
+     :direction right-to-left
+     :fields ((phrase :input-method "dpurge-ara" :input-method-file "ara")
+              (transcription :input-method "dpurge-semitic-postfix"
+                             :input-method-file "semitic-postfix")
+              (grammar :input-method nil)
+              (translation :input-method nil)
+              (notes :input-method nil)))
     (("arz" "arab")
      :direction right-to-left
      :fields ((phrase :input-method "dpurge-ara" :input-method-file "ara")

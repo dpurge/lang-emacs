@@ -9,10 +9,10 @@
     (search-forward "shalom")
     (backward-word)
     (run-hooks 'markdown-mode-hook)
-    (should dpurge-markdown-edit-mode)
-    (should (equal dpurge-markdown-block-type 'vocabulary))
-    (should (equal dpurge-markdown-block-lang "heb"))
-    (should (equal dpurge-markdown-block-script "hebr"))
+    (should dpurge-field-edit-mode)
+    (should (equal dpurge-field-block-type 'vocabulary))
+    (should (equal dpurge-field-block-lang "heb"))
+    (should (equal dpurge-field-block-script "hebr"))
     (should (eq (key-binding (kbd "C-c d"))
                 #'dpurge-vocabulary-lookup))))
 
@@ -52,7 +52,7 @@
     (search-forward "shalom")
     (backward-word)
     (run-hooks 'markdown-ts-mode-hook)
-    (should dpurge-markdown-edit-mode)
+    (should dpurge-field-edit-mode)
     (should (eq (key-binding (kbd "C-c d"))
                 #'dpurge-vocabulary-lookup))))
 
@@ -70,18 +70,18 @@
     (forward-line 1)
     (run-hooks 'markdown-mode-hook)
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-vocabulary lang=heb script=hebr}\n\n{end-vocabulary}\n"))
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'grammar))
+    (should (eq dpurge-field-current-field-state 'grammar))
     (should (equal (buffer-string)
                    "{start-vocabulary lang=heb script=hebr}\n{}\n{end-vocabulary}\n"))))
 
 (ert-deftest dpurge-vocabulary-tab-on-empty-line-adds-grammar ()
   (dpurge-test-with-vocabulary-buffer ""
     (dpurge-vocabulary-next-field)
-    (should (eq dpurge-markdown-current-field-state 'grammar))
+    (should (eq dpurge-field-current-field-state 'grammar))
     (should (equal (buffer-string)
                    "{start-vocabulary lang=heb script=hebr}\n{}\n{end-vocabulary}\n"))))
 
@@ -89,7 +89,7 @@
   (dpurge-test-with-vocabulary-buffer "推荐"
     (goto-char (line-end-position))
     (dpurge-vocabulary-next-field)
-    (should (eq dpurge-markdown-current-field-state 'grammar))
+    (should (eq dpurge-field-current-field-state 'grammar))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -100,7 +100,7 @@
   (dpurge-test-with-vocabulary-buffer "推荐 {}"
     (search-forward "{")
     (dpurge-vocabulary-next-field)
-    (should (eq dpurge-markdown-current-field-state 'transcription))
+    (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -110,7 +110,7 @@
   (dpurge-test-with-vocabulary-buffer ""
     (dpurge-vocabulary-next-field)
     (dpurge-vocabulary-next-field)
-    (should (eq dpurge-markdown-current-field-state 'transcription))
+    (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -121,7 +121,7 @@
     (search-forward "[")
     (forward-char)
     (dpurge-vocabulary-next-field)
-    (should (eq dpurge-markdown-current-field-state 'translation))
+    (should (eq dpurge-field-current-field-state 'translation))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -131,7 +131,7 @@
   (dpurge-test-with-vocabulary-buffer ""
     (dotimes (_ 3)
       (dpurge-vocabulary-next-field))
-    (should (eq dpurge-markdown-current-field-state 'translation))
+    (should (eq dpurge-field-current-field-state 'translation))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -142,7 +142,7 @@
   (dpurge-test-with-vocabulary-buffer "推荐 = polecać"
     (goto-char (line-end-position))
     (dpurge-vocabulary-next-field)
-    (should (eq dpurge-markdown-current-field-state 'notes))
+    (should (eq dpurge-field-current-field-state 'notes))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -153,7 +153,7 @@
   (dpurge-test-with-vocabulary-buffer ""
     (dotimes (_ 4)
       (dpurge-vocabulary-next-field))
-    (should (eq dpurge-markdown-current-field-state 'notes))
+    (should (eq dpurge-field-current-field-state 'notes))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -163,7 +163,7 @@
   (dpurge-test-with-vocabulary-buffer "推荐 = polecać ()"
     (search-forward "(")
     (dpurge-vocabulary-next-field)
-    (should (eq dpurge-markdown-current-field-state 'done))
+    (should (eq dpurge-field-current-field-state 'done))
     (should (= (point) (line-end-position)))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
@@ -178,11 +178,11 @@
     (forward-line 1)
     (run-hooks 'markdown-mode-hook)
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-models lang=cmn script=hans}\n\n{end-models}\n"))
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'transcription))
+    (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal (buffer-string)
                    "{start-models lang=cmn script=hans}\n[]\n{end-models}\n"))))
 
@@ -195,13 +195,13 @@
     (run-hooks 'markdown-mode-hook)
     (goto-char (line-end-position))
     (dpurge-model-next-field)
-    (should (eq dpurge-markdown-current-field-state 'transcription))
+    (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
                    "从…转向… []"))
     (dpurge-model-next-field)
-    (should (eq dpurge-markdown-current-field-state 'translation))
+    (should (eq dpurge-field-current-field-state 'translation))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -215,11 +215,11 @@
     (forward-line 1)
     (run-hooks 'markdown-mode-hook)
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-questions lang=cmn script=hans}\n\n{end-questions}\n"))
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'question-transcription))
+    (should (eq dpurge-field-current-field-state 'question-transcription))
     (should (equal (buffer-string)
                    "{start-questions lang=cmn script=hans}\n[]\n{end-questions}\n"))))
 
@@ -232,19 +232,19 @@
     (run-hooks 'markdown-mode-hook)
     (goto-char (line-end-position))
     (dpurge-questions-next-field)
-    (should (eq dpurge-markdown-current-field-state 'question-transcription))
+    (should (eq dpurge-field-current-field-state 'question-transcription))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
                    "为什么 []"))
     (dpurge-questions-next-field)
-    (should (eq dpurge-markdown-current-field-state 'answer))
+    (should (eq dpurge-field-current-field-state 'answer))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
                    "为什么 = "))
     (dpurge-questions-next-field)
-    (should (eq dpurge-markdown-current-field-state 'answer-transcription))
+    (should (eq dpurge-field-current-field-state 'answer-transcription))
     (should (equal (buffer-substring-no-properties
                     (line-beginning-position)
                     (line-end-position))
@@ -270,7 +270,7 @@
     (search-forward "مرحبا")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'phrase))))
+    (should (eq dpurge-field-current-field-state 'phrase))))
 
 (ert-deftest dpurge-parallel-field-detection-translation ()
   (dpurge-test-with-parallel-buffer "ara" "arab" "مرحبا\n---\nhello\n---\nmarhaba"
@@ -278,7 +278,7 @@
     (search-forward "hello")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'translation))))
+    (should (eq dpurge-field-current-field-state 'translation))))
 
 (ert-deftest dpurge-parallel-field-detection-transcription ()
   (dpurge-test-with-parallel-buffer "ara" "arab" "مرحبا\n---\nhello\n---\nmarhaba"
@@ -286,7 +286,7 @@
     (search-forward "marhaba")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'transcription))))
+    (should (eq dpurge-field-current-field-state 'transcription))))
 
 (ert-deftest dpurge-parallel-field-detection-fourth-field-absorbed ()
   ;; Three `---' lines; point after the third -> still 'transcription (D4 cap)
@@ -295,7 +295,7 @@
     (search-forward "extra")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'transcription))))
+    (should (eq dpurge-field-current-field-state 'transcription))))
 
 (ert-deftest dpurge-parallel-field-detection-second-record ()
   ;; Two `===' separated records; point in second record's source -> 'phrase
@@ -309,7 +309,7 @@
     (search-forward "second")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'phrase))))
+    (should (eq dpurge-field-current-field-state 'phrase))))
 
 (ert-deftest dpurge-parallel-field-detection-empty-translation ()
   ;; source / --- / (blank) / --- / xscr
@@ -324,13 +324,13 @@
     (goto-char (point-min))
     (forward-line 3)  ; moves to the blank line after "---"
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'translation))
+    (should (eq dpurge-field-current-field-state 'translation))
     ;; point on xscr -> 'transcription
     (goto-char (point-min))
     (search-forward "xscr")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'transcription))))
+    (should (eq dpurge-field-current-field-state 'transcription))))
 
 (ert-deftest dpurge-parallel-field-detection-ignores-fuzzy-breaks ()
   ;; `***' and `----' between source and translation are NOT boundaries;
@@ -346,14 +346,14 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     ;; Only one real `---', so this is field index 1 -> 'translation
-    (should (eq dpurge-markdown-current-field-state 'translation))))
+    (should (eq dpurge-field-current-field-state 'translation))))
 
 ;; S2: §8.4 Structured-block registration
 
 (ert-deftest dpurge-markdown-structured-block-p-includes-parallel ()
-  (should (dpurge-markdown-structured-block-p 'parallel))
-  (should-not (dpurge-markdown-structured-block-p 'text))
-  (should-not (dpurge-markdown-structured-block-p 'dialog)))
+  (should (dpurge-field-structured-block-p 'parallel))
+  (should-not (dpurge-field-structured-block-p 'text))
+  (should-not (dpurge-field-structured-block-p 'dialog)))
 
 (ert-deftest dpurge-parallel-edit-mode-activates-inside-block ()
   (with-temp-buffer
@@ -362,10 +362,10 @@
     (goto-char (point-min))
     (forward-line 1)
     (run-hooks 'markdown-mode-hook)
-    (should dpurge-markdown-edit-mode)
-    (should (eq dpurge-markdown-block-type 'parallel))
-    (should (equal dpurge-markdown-block-lang "ara"))
-    (should (equal dpurge-markdown-block-script "arab"))))
+    (should dpurge-field-edit-mode)
+    (should (eq dpurge-field-block-type 'parallel))
+    (should (equal dpurge-field-block-lang "ara"))
+    (should (equal dpurge-field-block-script "arab"))))
 
 ;; S5: §8.3 TAB tests
 
@@ -373,7 +373,7 @@
   (dpurge-test-with-parallel-buffer "ara" "arab" "مرحبا"
     (goto-char (line-end-position))
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'translation))
+    (should (eq dpurge-field-current-field-state 'translation))
     (should (equal (buffer-string)
                    "{start-parallel lang=ara script=arab}\nمرحبا\n---\n\n{end-parallel}\n"))))
 
@@ -382,7 +382,7 @@
     (goto-char (point-min))
     (search-forward "hello")
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'transcription))
+    (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal (buffer-string)
                    "{start-parallel lang=ara script=arab}\nمرحبا\n---\nhello\n---\n\n{end-parallel}\n"))))
 
@@ -391,7 +391,7 @@
     (goto-char (point-min))
     (search-forward "marhaba")
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'done))
+    (should (eq dpurge-field-current-field-state 'done))
     ;; No separator inserted; buffer is unchanged
     (should (equal (buffer-string)
                    "{start-parallel lang=ara script=arab}\nمرحبا\n---\nhello\n---\nmarhaba\n{end-parallel}\n"))))
@@ -402,13 +402,13 @@
   (dpurge-test-with-parallel-buffer "ara" "arab" "first line\nsecond line"
     ;; point is already at beginning of "first line" after setup
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'translation))
+    (should (eq dpurge-field-current-field-state 'translation))
     ;; Both source lines must stay in the source field; separator after "second line"
     (should (equal (buffer-string)
                    "{start-parallel lang=ara script=arab}\nfirst line\nsecond line\n---\n\n{end-parallel}\n"))))
 
 (ert-deftest dpurge-parallel-tab-finishes-multiline-transcription-at-real-end ()
-  ;; Code-review addition: `dpurge-markdown-finish-field-editing' is shared
+  ;; Code-review addition: `dpurge-field-finish-field-editing' is shared
   ;; with vocabulary/models/questions and only moves to (line-end-position)
   ;; of point's own line -- correct for their single-line fields, wrong for
   ;; a multi-line transcription. TAB pressed on the FIRST line of a 2-line
@@ -420,7 +420,7 @@
     (search-forward "transcription line one")
     (beginning-of-line)
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'done))
+    (should (eq dpurge-field-current-field-state 'done))
     (should (looking-at-p "\n{end-parallel}"))
     (should (equal (buffer-string)
                    (concat "{start-parallel lang=ara script=arab}\n"
@@ -439,7 +439,7 @@
     (forward-line 1)
     (run-hooks 'markdown-mode-hook)
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-parallel lang=ara script=arab}\n\n{end-parallel}\n"))))
 
@@ -456,7 +456,7 @@
     (forward-line 2)
     (run-hooks 'markdown-mode-hook)
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-parallel lang=ara script=arab}\nمرحبا\n===\n\n{end-parallel}\n"))))
 
@@ -470,7 +470,7 @@
     (search-forward "hello")
     (dpurge-markdown-update-block-mode)
     (dpurge-parallel-new-record)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-parallel lang=ara script=arab}\nمرحبا\n---\nhello\n\n===\n\n\n{end-parallel}\n"))))
 
@@ -479,7 +479,7 @@
   ;; `dpurge-parallel-meta-ret-noop-in-vocabulary' below -- that test proves
   ;; the dispatcher's ELSE branch (fallthrough) actually fires for
   ;; non-parallel blocks; THIS test proves the IF branch actually fires for
-  ;; parallel blocks, by calling `dpurge-markdown-meta-ret' itself (not
+  ;; parallel blocks, by calling `dpurge-field-meta-ret' itself (not
   ;; `dpurge-parallel-new-record' directly, which every other record test
   ;; does). A regression that inverted or removed the dispatcher's `if'
   ;; would make M-RET a no-op on parallel blocks and this test would catch
@@ -489,14 +489,14 @@
     (goto-char (point-min))
     (search-forward "hello")
     (dpurge-markdown-update-block-mode)
-    (dpurge-markdown-meta-ret)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (dpurge-field-meta-ret)
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-parallel lang=ara script=arab}\nمرحبا\n---\nhello\n\n===\n\n\n{end-parallel}\n"))))
 
 ;; S7: §8.x parallel-dialog shares parallel's block grammar/behavior exactly
 ;; (same row/field separators, same TAB/M-RET/field-detection code paths --
-;; see dpurge-markdown-block-type memq widenings). Low-level parsing edge
+;; see dpurge-field-block-type memq widenings). Low-level parsing edge
 ;; cases (fuzzy-break rejection, 4th-field absorption, mid-field TAB, etc.)
 ;; are exercised once by the `parallel' suite above against the SAME shared
 ;; functions (`dpurge-parallel-current-field'/`-field-start'/`-field-end');
@@ -521,7 +521,7 @@
     (search-forward "مرحبا")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'phrase))))
+    (should (eq dpurge-field-current-field-state 'phrase))))
 
 (ert-deftest dpurge-parallel-dialog-field-detection-translation ()
   (dpurge-test-with-parallel-dialog-buffer "ara" "arab" "مرحبا\n---\nhello\n---\nmarhaba"
@@ -529,7 +529,7 @@
     (search-forward "hello")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'translation))))
+    (should (eq dpurge-field-current-field-state 'translation))))
 
 (ert-deftest dpurge-parallel-dialog-field-detection-transcription ()
   (dpurge-test-with-parallel-dialog-buffer "ara" "arab" "مرحبا\n---\nhello\n---\nmarhaba"
@@ -537,7 +537,7 @@
     (search-forward "marhaba")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'transcription))))
+    (should (eq dpurge-field-current-field-state 'transcription))))
 
 (ert-deftest dpurge-parallel-dialog-field-detection-second-record ()
   ;; Proves the shared `===' boundary regex still resolves record
@@ -552,10 +552,10 @@
     (search-forward "second")
     (backward-char)
     (dpurge-markdown-update-block-mode)
-    (should (eq dpurge-markdown-current-field-state 'phrase))))
+    (should (eq dpurge-field-current-field-state 'phrase))))
 
 (ert-deftest dpurge-markdown-structured-block-p-includes-parallel-dialog ()
-  (should (dpurge-markdown-structured-block-p 'parallel-dialog)))
+  (should (dpurge-field-structured-block-p 'parallel-dialog)))
 
 (ert-deftest dpurge-parallel-dialog-edit-mode-activates-inside-block ()
   (with-temp-buffer
@@ -564,16 +564,16 @@
     (goto-char (point-min))
     (forward-line 1)
     (run-hooks 'markdown-mode-hook)
-    (should dpurge-markdown-edit-mode)
-    (should (eq dpurge-markdown-block-type 'parallel-dialog))
-    (should (equal dpurge-markdown-block-lang "ara"))
-    (should (equal dpurge-markdown-block-script "arab"))))
+    (should dpurge-field-edit-mode)
+    (should (eq dpurge-field-block-type 'parallel-dialog))
+    (should (equal dpurge-field-block-lang "ara"))
+    (should (equal dpurge-field-block-script "arab"))))
 
 (ert-deftest dpurge-parallel-dialog-tab-source-inserts-separator-and-enters-translation ()
   (dpurge-test-with-parallel-dialog-buffer "ara" "arab" "مرحبا"
     (goto-char (line-end-position))
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'translation))
+    (should (eq dpurge-field-current-field-state 'translation))
     (should (equal (buffer-string)
                    "{start-parallel-dialog lang=ara script=arab}\nمرحبا\n---\n\n{end-parallel-dialog}\n"))))
 
@@ -582,7 +582,7 @@
     (goto-char (point-min))
     (search-forward "hello")
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'transcription))
+    (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal (buffer-string)
                    "{start-parallel-dialog lang=ara script=arab}\nمرحبا\n---\nhello\n---\n\n{end-parallel-dialog}\n"))))
 
@@ -591,7 +591,7 @@
     (goto-char (point-min))
     (search-forward "marhaba")
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'done))
+    (should (eq dpurge-field-current-field-state 'done))
     (should (equal (buffer-string)
                    "{start-parallel-dialog lang=ara script=arab}\nمرحبا\n---\nhello\n---\nmarhaba\n{end-parallel-dialog}\n"))))
 
@@ -605,7 +605,7 @@
     (forward-line 1)
     (run-hooks 'markdown-mode-hook)
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-parallel-dialog lang=ara script=arab}\n\n{end-parallel-dialog}\n"))))
 
@@ -617,7 +617,7 @@
     (forward-line 2)
     (run-hooks 'markdown-mode-hook)
     (call-interactively #'dpurge-markdown-tab)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-parallel-dialog lang=ara script=arab}\nمرحبا\n===\n\n{end-parallel-dialog}\n"))))
 
@@ -627,7 +627,7 @@
     (search-forward "hello")
     (dpurge-markdown-update-block-mode)
     (dpurge-parallel-new-record)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-parallel-dialog lang=ara script=arab}\nمرحبا\n---\nhello\n\n===\n\n\n{end-parallel-dialog}\n"))))
 
@@ -639,8 +639,8 @@
     (goto-char (point-min))
     (search-forward "hello")
     (dpurge-markdown-update-block-mode)
-    (dpurge-markdown-meta-ret)
-    (should (eq dpurge-markdown-current-field-state 'phrase))
+    (dpurge-field-meta-ret)
+    (should (eq dpurge-field-current-field-state 'phrase))
     (should (equal (buffer-string)
                    "{start-parallel-dialog lang=ara script=arab}\nمرحبا\n---\nhello\n\n===\n\n\n{end-parallel-dialog}\n"))))
 
@@ -648,12 +648,12 @@
   ;; Proves `dpurge-parallel-next-field' looks up the schema for the ACTUAL
   ;; block type instead of the hardcoded `parallel' symbol (regression guard
   ;; for the fix that made this generic).
-  (should (eq (dpurge-markdown-next-field-name 'parallel-dialog 'phrase) 'translation))
-  (should (eq (dpurge-markdown-next-field-name 'parallel-dialog 'translation) 'transcription))
-  (should (eq (dpurge-markdown-next-field-name 'parallel-dialog 'transcription) 'done)))
+  (should (eq (dpurge-field-next-field-name 'parallel-dialog 'phrase) 'translation))
+  (should (eq (dpurge-field-next-field-name 'parallel-dialog 'translation) 'transcription))
+  (should (eq (dpurge-field-next-field-name 'parallel-dialog 'transcription) 'done)))
 
 (ert-deftest dpurge-parallel-meta-ret-noop-in-vocabulary ()
-  ;; Genuine SR-7 proof: in a vocabulary block, `dpurge-markdown-meta-ret'
+  ;; Genuine SR-7 proof: in a vocabulary block, `dpurge-field-meta-ret'
   ;; must actually FALL THROUGH to markdown-mode's own M-RET, not just fail
   ;; to insert `==='. (Code-review fix: the original version of this test
   ;; only checked that `dpurge-parallel-new-record' errors on its own
@@ -675,10 +675,10 @@
           (progn
             (define-key markdown-mode-map (kbd "M-RET")
               (lambda () (interactive) (setq marker-ran t)))
-            (dpurge-markdown-meta-ret)
+            (dpurge-field-meta-ret)
             (should marker-ran)
             (should (equal (buffer-string) buf-before))
-            (should (eq dpurge-markdown-block-type 'vocabulary)))
+            (should (eq dpurge-field-block-type 'vocabulary)))
         (if (integerp had-binding)
             (define-key markdown-mode-map (kbd "M-RET") nil)
           (define-key markdown-mode-map (kbd "M-RET") had-binding))))))

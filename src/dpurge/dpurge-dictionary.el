@@ -1,3 +1,5 @@
+;;; -*- lexical-binding: t; -*-
+
 (defvar dpurge-dictionary-buffer "*Dictionary*"
   "Buffer used by the dictionary window.")
 

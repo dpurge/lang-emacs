@@ -1,3 +1,5 @@
+;;; -*- lexical-binding: t; -*-
+
 ;; INSTALLATION
 ;; cd %APPDATA%\.emacs.d\
 ;; mklink /D input D:\src\github.com\dpurge\lang-emacs\input

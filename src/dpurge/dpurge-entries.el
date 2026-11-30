@@ -1,215 +1,26 @@
-;;; dpurge-markdown.el --- Markdown extension editing -*- lexical-binding: t; -*-
+;;; dpurge-entries.el --- Entry parsing and navigation for DPurge -*- lexical-binding: t; -*-
+
+;; Shared by every DPurge mode: the edit minor mode, vocabulary / models /
+;; questions / parallel entry parsing, TAB navigation between fields and
+;; dictionary lookup.  Free of Markdown specifics.
 
 (require 'subr-x)
-(require 'dpurge-ime-config)
-(require 'dpurge-schema-config)
+(require 'dpurge-fields)
+(require 'dpurge-dictionary)
 
-(defconst dpurge-markdown-directory
-  (file-name-directory (or load-file-name buffer-file-name default-directory))
-  "Directory containing `dpurge-markdown.el'.")
-
-(defvar-local dpurge-markdown-block-type nil
-  "Type of the special Markdown block at point.")
-(defvar-local dpurge-markdown-block-lang nil
-  "Language of the current Markdown block.")
-(defvar-local dpurge-markdown-block-script nil
-  "Script of the current Markdown block.")
-(defvar-local dpurge-markdown-block-as nil
-  "Value of the `as' attribute of the current Markdown block.")
-(defvar-local dpurge-markdown-current-field-state nil
-  "Current structured field at point.")
-(defvar-local dpurge-markdown-current-input-method nil
-  "Configured input method name for the current field.")
-(defvar-local dpurge-markdown-current-font nil
-  "Configured font descriptor for the current field.")
-(defvar-local dpurge-markdown-current-setup-function nil
-  "Configured setup function for the current field.")
-(defvar-local dpurge-questions-current-field nil
-  "Current questions field at point.")
-
-(defvar dpurge-markdown-edit-mode-map
+(defvar dpurge-field-edit-mode-map
   (let ((map (make-sparse-keymap)))
-    (define-key map (kbd "TAB") #'dpurge-markdown-tab)
-    (define-key map (kbd "M-RET") #'dpurge-markdown-meta-ret)
+    (define-key map (kbd "TAB") #'dpurge-field-tab-dispatch)
+    (define-key map (kbd "M-RET") #'dpurge-field-meta-ret)
     map)
-  "Keymap for `dpurge-markdown-edit-mode'.")
+  "Keymap for `dpurge-field-edit-mode'.")
 
-(define-minor-mode dpurge-markdown-edit-mode
-  "Minor mode active while editing a Markdown extension block."
-  :lighter " Vocab"
-  :keymap dpurge-markdown-edit-mode-map)
+(define-minor-mode dpurge-field-edit-mode
+  "Minor mode active while editing structured entries (vocabulary, models, ...)."
+  :lighter " Fields"
+  :keymap dpurge-field-edit-mode-map)
 
-(defun dpurge-markdown-current-block ()
-  "Return information about the special block containing point.
-
-Returns a plist, or nil when point is outside a block."
-  (save-excursion
-    (let ((pos (point)) start type attributes)
-      (goto-char pos)
-      (when (re-search-backward
-             "^{start-\\([[:alnum:]_-]+\\)\\(.*\\)}$"
-             nil t)
-        (setq start (point)
-              type (match-string-no-properties 1)
-              attributes (match-string-no-properties 2))
-        (goto-char pos)
-        (unless (re-search-backward
-                 (format "^{end-%s}$" (regexp-quote type))
-                 start t)
-          (list
-           :type (intern type)
-           :lang (when (string-match "\\blang=\\([^[:space:]}]+\\)" attributes)
-                   (match-string 1 attributes))
-           :script (when (string-match "\\bscript=\\([^[:space:]}]+\\)" attributes)
-                     (match-string 1 attributes))
-           :as (when (string-match "\\bas=\\([^[:space:]}]+\\)" attributes)
-                 (match-string 1 attributes))))))))
-
-(defun dpurge-markdown-supported-mode-p ()
-  "Return non-nil when current buffer is a supported Markdown mode."
-  (or (derived-mode-p 'markdown-mode)
-      (derived-mode-p 'markdown-ts-mode)))
-
-(defun dpurge-markdown-language-settings (lang script)
-  "Return config for LANG and SCRIPT."
-  (cdr (assoc (list lang script) dpurge-vocabulary-language-config)))
-
-(defconst dpurge-markdown-script-font-overrides
-  '(("hans" :height 192)
-    ("hant" :height 192)
-    ("jpan" :height 192)
-    ("kore" :height 192)
-    ("arab" :height 192)
-    ("hebr" :height 192)
-    ("thai" :height 192)
-    ("deva" :height 192))
-  "Per-script font overrides for larger non-Latin source text.")
-
-(defconst dpurge-markdown-large-char-scripts
-  '(han kana hangul arabic hebrew thai devanagari)
-  "Unicode script classes displayed with a larger face in Markdown buffers.")
-
-(defface dpurge-markdown-large-script-face
-  '((t :height 1.2))
-  "Face used to enlarge selected non-Latin scripts in Markdown buffers.")
-
-(defun dpurge-markdown-script-font (script)
-  "Return the configured font override plist for SCRIPT."
-  (cdr (assoc script dpurge-markdown-script-font-overrides)))
-
-(defun dpurge-markdown-large-script-char-p (char)
-  "Return non-nil when CHAR should use the larger script face."
-  (memq (aref char-script-table char) dpurge-markdown-large-char-scripts))
-
-(defun dpurge-markdown-clear-script-font-overlays (beg end)
-  "Remove DPurge script font overlays between BEG and END."
-  (remove-overlays beg end 'dpurge-script-font-overlay t))
-
-(defun dpurge-markdown-apply-script-font-overlays (beg end)
-  "Apply larger font overlays for selected scripts between BEG and END."
-  (save-excursion
-    (goto-char beg)
-    (dpurge-markdown-clear-script-font-overlays beg end)
-    (while (< (point) end)
-      (let ((char (char-after)))
-        (if (and char (dpurge-markdown-large-script-char-p char))
-            (let ((start (point)))
-              (while (and (< (point) end)
-                          (setq char (char-after))
-                          (dpurge-markdown-large-script-char-p char))
-                (forward-char 1))
-              (let ((overlay (make-overlay start (point) nil t nil)))
-                (overlay-put overlay 'dpurge-script-font-overlay t)
-                (overlay-put overlay 'evaporate t)
-                (overlay-put overlay 'face 'dpurge-markdown-large-script-face)))
-          (forward-char 1))))))
-
-(defun dpurge-markdown-fontify-scripts (beg end)
-  "JIT fontify larger script overlays between BEG and END."
-  (when (dpurge-markdown-supported-mode-p)
-    (dpurge-markdown-apply-script-font-overlays beg end)))
-
-(defun dpurge-markdown-field-settings (lang script field)
-  "Return field settings for FIELD under LANG and SCRIPT."
-  (let* ((config (dpurge-markdown-language-settings lang script))
-         (fields (plist-get config :fields)))
-    (cdr (assoc field fields))))
-
-(defun dpurge-markdown-effective-field (field)
-  "Map FIELD to config field used for IME setup."
-  (pcase field
-    ((or 'answer 'question) 'phrase)
-    ((or 'answer-transcription 'question-transcription) 'transcription)
-    (_ field)))
-
-(defun dpurge-vocabulary-load-input-method (file)
-  "Load input method implementation FILE from the local ime directory."
-  (when file
-    (load (expand-file-name (concat "ime/" file ".el") dpurge-markdown-directory)
-          nil t)))
-
-(defun dpurge-vocabulary-setup-cmn-phrase ()
-  "Configure shuangpin support for Mandarin phrase editing."
-  (when (featurep 'pyim)
-    (when (fboundp 'pyim-basedict-enable)
-      (pyim-basedict-enable))
-    (when (boundp 'pyim-default-scheme)
-      (setq-local pyim-default-scheme 'microsoft-shuangpin))))
-
-(defalias 'dpurge-vocabulary-setup-cmn-hans-phrase
-  #'dpurge-vocabulary-setup-cmn-phrase)
-
-(defun dpurge-vocabulary-activate-input-method (input-method)
-  "Activate INPUT-METHOD if available, ignoring unsupported methods."
-  (condition-case nil
-      (set-input-method input-method)
-    (error nil)))
-
-(defun dpurge-vocabulary-apply-field-settings (field)
-  "Apply configured editing settings for FIELD."
-  (let* ((lang dpurge-markdown-block-lang)
-         (script dpurge-markdown-block-script)
-         (effective-field (dpurge-markdown-effective-field field))
-         (config (dpurge-markdown-language-settings lang script))
-         (field-config (dpurge-markdown-field-settings
-                        lang script effective-field))
-         (field-directions (plist-get (dpurge-markdown-block-schema
-                                       dpurge-markdown-block-type)
-                                      :field-directions))
-         (override-dir (alist-get effective-field field-directions))
-         (direction (or override-dir (plist-get config :direction)))
-         (input-method (plist-get field-config :input-method))
-         (input-method-file (plist-get field-config :input-method-file))
-         (font (or (plist-get field-config :font)
-                   (and (eq effective-field 'phrase)
-                        (dpurge-markdown-script-font script))))
-         (setup-function (plist-get field-config :setup-function)))
-    (when direction
-      (setq-local bidi-paragraph-direction direction))
-    (when input-method-file
-      (dpurge-vocabulary-load-input-method input-method-file))
-    (when (functionp setup-function)
-      (funcall setup-function))
-    (setq-local dpurge-markdown-current-input-method input-method)
-    (setq-local dpurge-markdown-current-font font)
-    (setq-local dpurge-markdown-current-setup-function setup-function)
-    (if input-method
-        (dpurge-vocabulary-activate-input-method input-method)
-      (cond
-       ((fboundp 'deactivate-input-method) (deactivate-input-method))
-       ((fboundp 'inactivate-input-method) (inactivate-input-method))
-       (t (setq current-input-method nil))))))
-
-(defun dpurge-vocabulary-setup-field-editing (field)
-  "Apply editing setup for FIELD."
-  (setq-local dpurge-markdown-current-field-state field)
-  (setq-local dpurge-questions-current-field field)
-  (when (and (memq dpurge-markdown-block-type '(vocabulary models questions text dialog parallel parallel-dialog))
-             field
-             (not (eq field 'done)))
-    (dpurge-vocabulary-apply-field-settings field)))
-
-(defun dpurge-markdown-text-field-for-as (as)
+(defun dpurge-field-text-field-for-as (as)
   "Return the logical field for text block variant AS."
   (cond
    ((equal as "source") 'phrase)
@@ -217,7 +28,6 @@ Returns a plist, or nil when point is outside a block."
    ((equal as "translation") 'translation)
    ((equal as "grammar") 'grammar)
    (t nil)))
-
 
 (defun dpurge-parallel-current-field ()
   "Return the current field within a parallel/parallel-dialog block by
@@ -250,78 +60,39 @@ this covers both block types with no separate regex).  Returns
         (1 'translation)
         (_ 'transcription)))))
 
-(defun dpurge-markdown-current-field ()
+(defun dpurge-field-current-field ()
   "Return the current editable field based on block type and point."
   (cond
-   ((eq dpurge-markdown-block-type 'vocabulary)
+   ((eq dpurge-field-block-type 'vocabulary)
     (dpurge-vocabulary-point-field (dpurge-vocabulary-line-info)))
-   ((eq dpurge-markdown-block-type 'models)
+   ((eq dpurge-field-block-type 'models)
     (dpurge-model-point-field (dpurge-model-line-info)))
-   ((eq dpurge-markdown-block-type 'questions)
+   ((eq dpurge-field-block-type 'questions)
     (dpurge-questions-point-field (dpurge-questions-line-info)))
-   ((memq dpurge-markdown-block-type '(text dialog))
-    (dpurge-markdown-text-field-for-as dpurge-markdown-block-as))
-   ((memq dpurge-markdown-block-type '(parallel parallel-dialog))
+   ((memq dpurge-field-block-type '(text dialog))
+    (dpurge-field-text-field-for-as dpurge-field-block-as))
+   ((memq dpurge-field-block-type '(parallel parallel-dialog))
     (dpurge-parallel-current-field))
    (t nil)))
 
-(defun dpurge-markdown-clear-structured-state ()
-  "Clear block and field editing state for the current buffer."
-  (setq-local dpurge-markdown-block-type nil)
-  (setq-local dpurge-markdown-block-lang nil)
-  (setq-local dpurge-markdown-block-script nil)
-  (setq-local dpurge-markdown-block-as nil)
-  (setq-local dpurge-markdown-current-field-state nil)
-  (setq-local dpurge-markdown-current-input-method nil)
-  (setq-local dpurge-markdown-current-font nil)
-  (setq-local dpurge-markdown-current-setup-function nil)
-  (setq-local dpurge-questions-current-field nil))
-
-
-(defun dpurge-markdown-structured-block-p (type)
-  "Return non-nil when TYPE supports structured field navigation."
-  (memq type '(vocabulary models questions parallel parallel-dialog)))
-
-
-(defun dpurge-markdown-apply-current-block (block)
+(defun dpurge-field-apply-current-block (block)
   "Apply BLOCK metadata and field setup to the current buffer."
   (let ((type (plist-get block :type))
         (lang (plist-get block :lang))
         (script (plist-get block :script))
         (as (plist-get block :as)))
-    (setq-local dpurge-markdown-block-type type)
-    (setq-local dpurge-markdown-block-lang lang)
-    (setq-local dpurge-markdown-block-script script)
-    (setq-local dpurge-markdown-block-as as)
-    (if (dpurge-markdown-structured-block-p type)
-        (unless dpurge-markdown-edit-mode
-          (dpurge-markdown-edit-mode 1))
-      (when dpurge-markdown-edit-mode
-        (dpurge-markdown-edit-mode -1)))
-    (let ((field (dpurge-markdown-current-field)))
-      (unless (eq field dpurge-markdown-current-field-state)
-        (dpurge-vocabulary-setup-field-editing field)))))
-
-
-(defun dpurge-markdown-update-block-mode ()
-  "Update the Markdown block editing mode according to point position."
-  (when (dpurge-markdown-supported-mode-p)
-    (let ((block (dpurge-markdown-current-block)))
-      (if block
-          (dpurge-markdown-apply-current-block block)
-        (when dpurge-markdown-edit-mode
-          (dpurge-markdown-edit-mode -1))
-        (dpurge-markdown-clear-structured-state)))))
-
-(defun dpurge-markdown-blocks-setup ()
-  "Enable special Markdown block detection."
-  (add-hook 'post-command-hook #'dpurge-markdown-update-block-mode nil t)
-  (jit-lock-register #'dpurge-markdown-fontify-scripts t)
-  (dpurge-markdown-fontify-scripts (point-min) (point-max))
-  (dpurge-markdown-update-block-mode))
-
-(add-hook 'markdown-mode-hook #'dpurge-markdown-blocks-setup)
-(add-hook 'markdown-ts-mode-hook #'dpurge-markdown-blocks-setup)
+    (setq-local dpurge-field-block-type type)
+    (setq-local dpurge-field-block-lang lang)
+    (setq-local dpurge-field-block-script script)
+    (setq-local dpurge-field-block-as as)
+    (if (dpurge-field-structured-block-p type)
+        (unless dpurge-field-edit-mode
+          (dpurge-field-edit-mode 1))
+      (when dpurge-field-edit-mode
+        (dpurge-field-edit-mode -1)))
+    (let ((field (dpurge-field-current-field)))
+      (unless (eq field dpurge-field-current-field-state)
+        (dpurge-field-setup-field-editing field)))))
 
 (defun dpurge-vocabulary-region-empty-p (start end)
   "Return non-nil when buffer text between START and END is only whitespace."
@@ -573,19 +344,7 @@ this covers both block types with no separate regex).  Returns
      ((and notes (< pt (car notes))) 'translation)
      (t 'phrase))))
 
-(defun dpurge-markdown-block-schema (type)
-  "Return structured editing schema for block TYPE."
-  (alist-get type dpurge-markdown-block-schemas))
-
-(defun dpurge-markdown-next-field-name (type field)
-  "Return next field after FIELD for block TYPE."
-  (alist-get field (plist-get (dpurge-markdown-block-schema type) :transitions)))
-
-(defun dpurge-markdown-field-template (type field)
-  "Return insertion template metadata for FIELD in block TYPE."
-  (alist-get field (plist-get (dpurge-markdown-block-schema type) :insert-templates)))
-
-(defun dpurge-markdown-move-to-existing-field (info field)
+(defun dpurge-field-move-to-existing-field (info field)
   "Move point into existing FIELD using INFO and set editing context."
   (let ((region (plist-get info field)))
     (goto-char
@@ -593,14 +352,14 @@ this covers both block types with no separate regex).  Returns
        ('phrase (if region (car region) (plist-get info :line-start)))
        ('notes (1+ (car region)))
        (_ (car region)))))
-  (dpurge-vocabulary-setup-field-editing field))
+  (dpurge-field-setup-field-editing field))
 
-(defun dpurge-markdown-insert-missing-field (type info field)
+(defun dpurge-field-insert-missing-field (type info field)
   "Insert missing FIELD for block TYPE using INFO and enter it."
   (delete-region (plist-get info :content-end) (plist-get info :line-end))
   (goto-char (plist-get info :content-end))
   (pcase-let* ((`(,with-prefix ,without-prefix ,with-offset ,without-offset)
-                (dpurge-markdown-field-template type field))
+                (dpurge-field-field-template type field))
                (text (if (or (plist-get info 'phrase)
                              (plist-get info 'question))
                          with-prefix
@@ -668,7 +427,7 @@ this covers both block types with no separate regex).  Returns
   (let ((start (point)))
     (insert text)
     (goto-char (+ start offset))
-    (dpurge-vocabulary-setup-field-editing field)))
+    (dpurge-field-setup-field-editing field)))
 
 (defun dpurge-vocabulary-insert-missing-field (field info)
   "Insert missing FIELD using INFO and enter it."
@@ -697,7 +456,7 @@ this covers both block types with no separate regex).  Returns
     ('transcription (goto-char (car (plist-get info 'transcription))))
     ('translation (goto-char (car (plist-get info 'translation))))
     ('notes (goto-char (1+ (car (plist-get info 'notes))))))
-  (dpurge-vocabulary-setup-field-editing field))
+  (dpurge-field-setup-field-editing field))
 
 (defun dpurge-parallel-new-record ()
   "Finish the current parallel record and start a new one.
@@ -707,21 +466,24 @@ Inserts a lone `===' separator at the end of the current field
 new source field (`phrase').  Guards on block type so it is safe
 to call from the M-RET dispatcher.  Shared by `parallel' and
 `parallel-dialog', which use the identical row/field grammar."
-  (unless (memq dpurge-markdown-block-type '(parallel parallel-dialog))
+  (unless (memq dpurge-field-block-type '(parallel parallel-dialog))
     (user-error "Not inside a parallel block"))
   (let* ((fstart (dpurge-parallel-field-start))
          (fend (dpurge-parallel-field-end fstart)))
     (goto-char fend)
     (insert "\n\n===\n\n")
-    (dpurge-vocabulary-setup-field-editing 'phrase)))
+    (dpurge-field-setup-field-editing 'phrase)))
 
-(defun dpurge-markdown-meta-ret ()
+(defun dpurge-field-meta-ret ()
   "M-RET dispatcher: new record in parallel blocks, fallthrough elsewhere."
   (interactive)
-  (if (memq dpurge-markdown-block-type '(parallel parallel-dialog))
+  (if (memq dpurge-field-block-type '(parallel parallel-dialog))
       (dpurge-parallel-new-record)
-    (let ((dpurge-markdown-edit-mode nil))
-      (call-interactively (key-binding (kbd "M-RET"))))))
+    (let* ((dpurge-field-edit-mode nil)
+           (command (key-binding (kbd "M-RET"))))
+      ;; Some modes (e.g. `text-mode') bind nothing to M-RET.
+      (when (commandp command)
+        (call-interactively command)))))
 
 (defun dpurge-parallel-field-end (field-start)
   "Return the position at the end of the parallel field that begins at FIELD-START.
@@ -780,14 +542,14 @@ first line of the current field."
 
 (defun dpurge-parallel-next-field ()
   "Advance to the next field in a parallel block, inserting `---' as needed."
-  (unless (memq dpurge-markdown-block-type '(parallel parallel-dialog))
+  (unless (memq dpurge-field-block-type '(parallel parallel-dialog))
     (user-error "Not inside a parallel block"))
   (let* ((field (dpurge-parallel-current-field))
-         (next (dpurge-markdown-next-field-name dpurge-markdown-block-type field))
+         (next (dpurge-field-next-field-name dpurge-field-block-type field))
          (fstart (dpurge-parallel-field-start))
          (fend (dpurge-parallel-field-end fstart)))
     (if (eq next 'done)
-        ;; Code-review fix: `dpurge-markdown-finish-field-editing' is SHARED
+        ;; Code-review fix: `dpurge-field-finish-field-editing' is SHARED
         ;; with vocabulary/models/questions and moves to (line-end-position)
         ;; of point's OWN line -- correct for those single-line fields, but
         ;; wrong for parallel's (possibly multi-line) transcription: it would
@@ -795,84 +557,16 @@ first line of the current field."
         ;; the real field end first (no shared-function behavior change).
         (progn
           (goto-char fend)
-          (dpurge-vocabulary-setup-field-editing 'done))
+          (dpurge-field-setup-field-editing 'done))
       (progn
         (goto-char fend)
         (insert "\n---\n")
-        (dpurge-vocabulary-setup-field-editing next)))))
-
-(defun dpurge-markdown-end-marker-line-p ()
-  "Return non-nil when point is on a supported block end marker line."
-  (save-excursion
-    (beginning-of-line)
-    (or (looking-at-p "^{end-vocabulary}$")
-        (looking-at-p "^{end-models}$")
-        (looking-at-p "^{end-questions}$")
-        (looking-at-p "^{end-parallel}$")
-        (looking-at-p "^{end-parallel-dialog}$"))))
-
-(defun dpurge-markdown-open-entry-line ()
-  "Create a new empty entry line before a supported block end marker."
-  (if (memq dpurge-markdown-block-type '(parallel parallel-dialog))
-      (dpurge-markdown-open-parallel-entry-line)
-    (beginning-of-line)
-    (open-line 1)
-    (dpurge-markdown-update-block-mode)
-    (dpurge-vocabulary-setup-field-editing 'phrase)))
-
-(defun dpurge-markdown-open-parallel-entry-line ()
-  "Open a new source line before the block's end marker, inserting `===' if
-needed.  Shared by `parallel' and `parallel-dialog' end markers."
-  (beginning-of-line)
-  ;; Check if the block already has record content above the end marker.
-  (let ((prev-non-blank
-         (save-excursion
-           (forward-line -1)
-           (while (and (not (bobp))
-                       (looking-at "^[[:space:]]*$"))
-             (forward-line -1))
-           (buffer-substring-no-properties
-            (line-beginning-position)
-            (line-end-position)))))
-    (if (or (string-match-p "^{start-parallel" prev-non-blank)
-            (string= prev-non-blank ""))
-        ;; Empty block: just open a blank line before {end-parallel}
-        (progn
-          (open-line 1)
-          (dpurge-markdown-update-block-mode)
-          (dpurge-vocabulary-setup-field-editing 'phrase))
-      ;; Non-empty block: insert `===' separator + blank line unless already ===
-      (unless (string= prev-non-blank "===")
-        (insert "===\n"))
-      (open-line 1)
-      (dpurge-markdown-update-block-mode)
-      (dpurge-vocabulary-setup-field-editing 'phrase))))
-
-(defun dpurge-markdown-tab ()
-  "Handle TAB in Markdown buffers, including structured block editing."
-  (interactive)
-  (cond
-   ((dpurge-markdown-end-marker-line-p) (dpurge-markdown-open-entry-line))
-   ((eq dpurge-markdown-block-type 'vocabulary) (dpurge-vocabulary-next-field))
-   ((eq dpurge-markdown-block-type 'models) (dpurge-model-next-field))
-   ((eq dpurge-markdown-block-type 'questions) (dpurge-questions-next-field))
-   ((memq dpurge-markdown-block-type '(parallel parallel-dialog)) (dpurge-parallel-next-field))
-   ((and (derived-mode-p 'markdown-mode) (commandp dpurge-markdown-tab-fallback))
-    (call-interactively dpurge-markdown-tab-fallback))
-   ((and (derived-mode-p 'markdown-ts-mode) (commandp dpurge-markdown-ts-tab-fallback))
-    (call-interactively dpurge-markdown-ts-tab-fallback))
-   (t (indent-for-tab-command))))
-
-
-(defun dpurge-markdown-finish-field-editing ()
-  "Move to end of line and mark structured field editing as done."
-  (goto-char (line-end-position))
-  (dpurge-vocabulary-setup-field-editing 'done))
+        (dpurge-field-setup-field-editing next)))))
 
 (defun dpurge-vocabulary-next-field ()
   "Move to the next vocabulary field, inserting syntax as needed."
   (interactive)
-  (unless (eq dpurge-markdown-block-type 'vocabulary)
+  (unless (eq dpurge-field-block-type 'vocabulary)
     (user-error "Not inside a vocabulary block"))
   (let* ((info (dpurge-vocabulary-line-info))
          (field (dpurge-vocabulary-point-field info)))
@@ -881,19 +575,19 @@ needed.  Shared by `parallel' and `parallel-dialog' end markers."
         ((or 'grammar 'transcription)
          (dpurge-vocabulary-delete-empty-field field info)
          (setq info (dpurge-vocabulary-line-info))
-         (let ((next (dpurge-markdown-next-field-name 'vocabulary field)))
+         (let ((next (dpurge-field-next-field-name 'vocabulary field)))
            (if (plist-get info next)
                (dpurge-vocabulary-move-to-existing next info)
              (dpurge-vocabulary-insert-missing-field next info)))
          (setq field nil))
         ('notes
          (dpurge-vocabulary-delete-empty-field 'notes info)
-         (dpurge-markdown-finish-field-editing)
+         (dpurge-field-finish-field-editing)
          (setq field nil))))
     (when field
-      (let ((next (dpurge-markdown-next-field-name 'vocabulary field)))
+      (let ((next (dpurge-field-next-field-name 'vocabulary field)))
         (if (eq next 'done)
-            (dpurge-markdown-finish-field-editing)
+            (dpurge-field-finish-field-editing)
           (if (plist-get info next)
               (dpurge-vocabulary-move-to-existing next info)
             (dpurge-vocabulary-insert-missing-field next info)))))))
@@ -901,7 +595,7 @@ needed.  Shared by `parallel' and `parallel-dialog' end markers."
 (defun dpurge-model-next-field ()
   "Move to the next models field, inserting syntax as needed."
   (interactive)
-  (unless (eq dpurge-markdown-block-type 'models)
+  (unless (eq dpurge-field-block-type 'models)
     (user-error "Not inside a models block"))
   (let* ((info (dpurge-model-line-info))
          (field (dpurge-model-point-field info)))
@@ -910,27 +604,27 @@ needed.  Shared by `parallel' and `parallel-dialog' end markers."
         ('transcription
          (dpurge-vocabulary-delete-empty-field 'transcription info)
          (setq info (dpurge-model-line-info))
-         (let ((next (dpurge-markdown-next-field-name 'models field)))
+         (let ((next (dpurge-field-next-field-name 'models field)))
            (if (plist-get info next)
-               (dpurge-markdown-move-to-existing-field info next)
-             (dpurge-markdown-insert-missing-field 'models info next)))
+               (dpurge-field-move-to-existing-field info next)
+             (dpurge-field-insert-missing-field 'models info next)))
          (setq field nil))
         ('notes
          (dpurge-vocabulary-delete-empty-field 'notes info)
-         (dpurge-markdown-finish-field-editing)
+         (dpurge-field-finish-field-editing)
          (setq field nil))))
     (when field
-      (let ((next (dpurge-markdown-next-field-name 'models field)))
+      (let ((next (dpurge-field-next-field-name 'models field)))
         (if (eq next 'done)
-            (dpurge-markdown-finish-field-editing)
+            (dpurge-field-finish-field-editing)
           (if (plist-get info next)
-              (dpurge-markdown-move-to-existing-field info next)
-            (dpurge-markdown-insert-missing-field 'models info next)))))))
+              (dpurge-field-move-to-existing-field info next)
+            (dpurge-field-insert-missing-field 'models info next)))))))
 
 (defun dpurge-questions-next-field ()
   "Move to the next questions field, inserting syntax as needed."
   (interactive)
-  (unless (eq dpurge-markdown-block-type 'questions)
+  (unless (eq dpurge-field-block-type 'questions)
     (user-error "Not inside a questions block"))
   (let* ((info (dpurge-questions-line-info))
          (field (dpurge-questions-point-field info)))
@@ -939,27 +633,27 @@ needed.  Shared by `parallel' and `parallel-dialog' end markers."
         ('question-transcription
          (dpurge-vocabulary-delete-empty-field 'question-transcription info)
          (setq info (dpurge-questions-line-info))
-         (let ((next (dpurge-markdown-next-field-name 'questions field)))
+         (let ((next (dpurge-field-next-field-name 'questions field)))
            (if (plist-get info next)
-               (dpurge-markdown-move-to-existing-field info next)
-             (dpurge-markdown-insert-missing-field 'questions info next)))
+               (dpurge-field-move-to-existing-field info next)
+             (dpurge-field-insert-missing-field 'questions info next)))
          (setq field nil))
         ('answer-transcription
          (dpurge-vocabulary-delete-empty-field 'answer-transcription info)
-         (dpurge-markdown-finish-field-editing)
+         (dpurge-field-finish-field-editing)
          (setq field nil))))
     (when field
-      (let ((next (dpurge-markdown-next-field-name 'questions field)))
+      (let ((next (dpurge-field-next-field-name 'questions field)))
         (if (eq next 'done)
-            (dpurge-markdown-finish-field-editing)
+            (dpurge-field-finish-field-editing)
           (if (plist-get info next)
-              (dpurge-markdown-move-to-existing-field info next)
-            (dpurge-markdown-insert-missing-field 'questions info next)))))))
+              (dpurge-field-move-to-existing-field info next)
+            (dpurge-field-insert-missing-field 'questions info next)))))))
 
 (defun dpurge-vocabulary-lookup ()
   "Look up the phrase from the current vocabulary entry line."
   (interactive)
-  (unless dpurge-markdown-edit-mode
+  (unless dpurge-field-edit-mode
     (user-error "Not inside a vocabulary block"))
   (let* ((info (dpurge-vocabulary-line-info))
          (phrase-region (plist-get info 'phrase))
@@ -971,9 +665,28 @@ needed.  Shared by `parallel' and `parallel-dialog' end markers."
     (unless (and phrase (not (string-empty-p phrase)))
       (user-error "No phrase on current vocabulary line"))
     (dpurge-dictionary-lookup phrase
-                              dpurge-markdown-block-lang
-                              dpurge-markdown-block-script)))
+                              dpurge-field-block-lang
+                              dpurge-field-block-script)))
 
-(provide 'dpurge-markdown)
+(defvar-local dpurge-field-tab-function #'dpurge-field-tab
+  "Command run by TAB while `dpurge-field-edit-mode' is active.
+Modes with extra TAB behaviour set this buffer-locally.")
 
-;;; dpurge-markdown.el ends here
+(defun dpurge-field-tab ()
+  "Move to the next field of the current structured entry, else indent."
+  (interactive)
+  (pcase dpurge-field-block-type
+    ('vocabulary (dpurge-vocabulary-next-field))
+    ('models (dpurge-model-next-field))
+    ('questions (dpurge-questions-next-field))
+    ((or 'parallel 'parallel-dialog) (dpurge-parallel-next-field))
+    (_ (indent-for-tab-command))))
+
+(defun dpurge-field-tab-dispatch ()
+  "Run `dpurge-field-tab-function'."
+  (interactive)
+  (call-interactively dpurge-field-tab-function))
+
+(provide 'dpurge-entries)
+
+;;; dpurge-entries.el ends here

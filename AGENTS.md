@@ -11,12 +11,18 @@ Legacy / archived files live in `old/` and should not be edited unless explicitl
 - `src/init.el` — bootstrap init
 - `src/dpurge.el` — main Emacs config
 - `src/dpurge/dpurge-lang.el` — mode/keybinding glue
-- `src/dpurge/dpurge-markdown.el` — block detection, field navigation, IME switching
+- `src/dpurge/dpurge-lang-fonts.el` — font (family, height) per script; table `dpurge-lang-fonts-config`
+- `src/dpurge/dpurge-fields.el` — shared field state + IME/direction/font setup (`dpurge-field-*`)
+- `src/dpurge/dpurge-entries.el` — shared entry parsing, TAB navigation, edit minor mode, lookup (`dpurge-field-*`)
+- `src/dpurge/dpurge-markdown-mode.el` — Markdown block detection and hooks only
+- `src/dpurge/dpurge-phraseforge-mode.el` — major mode for `*.ff` files; reads the YAML preamble and reuses the markdown field/IME code
 - `src/dpurge/dpurge-ime-config.el` — language/script → field IME config
 - `src/dpurge/dpurge-schema-config.el` — block transition schemas
 - `src/dpurge/ime/*.el` — IME implementations
 - `test/dpurge/markdown-test.el` — block/navigation tests
 - `test/dpurge/ime-test.el` — IME/config tests
+- `test/dpurge/fonts-test.el` — script font tests
+- `test/dpurge/phraseforge-test.el` — `.ff` mode tests
 - `test/dpurge/test-setup.el` — shared test setup
 - `test/run-tests.el` — suite entrypoint
 - `Taskfile.yml` — `install`, `uninstall`, `doctor`, `test`
@@ -52,7 +58,8 @@ Structured Markdown blocks currently supported:
 Field/IME behavior is split like this:
 - block schema transitions: `src/dpurge/dpurge-schema-config.el`
 - language/script IME mapping: `src/dpurge/dpurge-ime-config.el`
-- runtime parsing + navigation: `src/dpurge/dpurge-markdown.el`
+- runtime parsing + navigation: `src/dpurge/dpurge-entries.el`; Markdown block detection: `src/dpurge/dpurge-markdown-mode.el`
+- fonts per script: `src/dpurge/dpurge-lang-fonts.el`
 
 ## Editing rules
 - Keep changes small and local.
@@ -68,8 +75,14 @@ Custom IMEs:
 
 Structured state variables are now markdown-generic, not vocabulary-specific.
 
+## PhraseForge `.ff` files
+- `dpurge-phraseforge-mode` must not require `dpurge-markdown-mode`; shared code belongs in `dpurge-fields.el`/`dpurge-entries.el`.
+- `dpurge-phraseforge-mode` is auto-selected for `*.ff` (see `dpurge-lang.el`); preamble = lines before the first blank line.
+- Supported `type:` values live in `dpurge-phraseforge-document-types` (only `vocabulary` today); add a row to support another type that has a matching block type.
+- The translation field uses the preamble's `translation:` language (`dpurge-field-translation-lang`/`-script`).
+
 ## Common pitfalls
-- `src/dpurge/dpurge-markdown.el` is sensitive to parenthesis mistakes; run tests immediately after edits.
+- `src/dpurge/dpurge-entries.el` and `dpurge-markdown-mode.el` are sensitive to parenthesis mistakes; run tests immediately after edits.
 - `questions` uses field names:
   - `question`
   - `question-transcription`

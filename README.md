@@ -9,7 +9,11 @@ The active code in `src/` is split into a thin startup layer and a few feature m
 - `src/init.el` — minimal user init entrypoint
 - `src/dpurge.el` — main Emacs configuration
 - `src/dpurge/dpurge-lang.el` — wires Markdown support and keybindings together
-- `src/dpurge/dpurge-markdown.el` — block detection, structured field navigation, and field-based IME switching
+- `src/dpurge/dpurge-lang-fonts.el` — per-script font (family, size) configuration shared by all modes
+- `src/dpurge/dpurge-fields.el` — shared field state, per-field IME/direction/font setup (no Markdown code)
+- `src/dpurge/dpurge-entries.el` — shared entry parsing, TAB field navigation, edit minor mode and lookup (no Markdown code)
+- `src/dpurge/dpurge-markdown-mode.el` — Markdown `{start-...}` block detection and the Markdown hooks/TAB on top of the shared code
+- `src/dpurge/dpurge-phraseforge-mode.el` — `dpurge-phraseforge-mode` for PhraseForge `*.ff` files (preamble-driven field/IME switching)
 - `src/dpurge/dpurge-ime-config.el` — language/script → field IME configuration
 - `src/dpurge/dpurge-schema-config.el` — transition schemas for structured block types
 - `src/dpurge/dpurge-dictionary.el` — simple dictionary buffer and lookup stub
@@ -57,32 +61,53 @@ It requires:
 
 - `markdown-mode`
 - `dpurge-dictionary`
-- `dpurge-markdown`
+- `dpurge-lang-fonts`
+- `dpurge-fields`
+- `dpurge-entries`
+- `dpurge-markdown-mode`
+- `dpurge-phraseforge-mode`
+
+It also maps `*.ff` files to `dpurge-phraseforge-mode` through `auto-mode-alist`.
 
 Then it binds `C-c d` to `dpurge-vocabulary-lookup` in:
 
-- `dpurge-markdown-edit-mode-map`
+- `dpurge-field-edit-mode-map`
 - `markdown-mode-map`
 - `markdown-ts-mode-map` when available
 
 That means the lookup command is available directly in Markdown buffers, while the command itself still checks whether point is inside a vocabulary block.
 
-### `src/dpurge/dpurge-markdown.el`
+### `src/dpurge/dpurge-lang-fonts.el`
 
-This file contains the Markdown block logic, structured field navigation, and field-based IME switching.
+`dpurge-lang-fonts-config` has one row per ISO 15924 script code:
+
+```elisp
+("kore" :scripts (hangul han) :family nil :height 192)
+```
+
+- `:scripts` — Emacs character scripts (`char-script-table`) the row covers
+- `:family` — font family name; `nil` keeps the default family
+- `:height` — absolute height in 1/10 pt (the same unit as `dpurge-base-font-height`); `nil` keeps the default size
+- a row with neither `:family` nor `:height` changes nothing
+
+Rows exist for `arab`, `hebr`, `hans`, `hant`, `jpan`, `kore`, `thai`, `deva` (height 192) and `cyrl`, `grek`, `latn`, `armn`, `geor` (unset). Han characters belong to several rows (`hans`, `hant`, `jpan`, `kore`); `dpurge-lang-fonts-script-function` picks one by the script in effect at that position: the enclosing block's `script=` in Markdown, the preamble's `data: script` in `.ff` files. Fonts are per script only, so for example Arabic and Urdu share the `arab` row. Changing a `script=` value re-applies fonts only to text redisplayed afterwards. Assign a new list to `dpurge-lang-fonts-config` (do not edit it in place) so the lookup index is rebuilt. Each mode calls `dpurge-lang-fonts-setup`, which applies the fonts with overlays; `dpurge-lang-fonts-for-script` returns the settings for one script.
+
+### `src/dpurge/dpurge-markdown-mode.el`
+
+This file contains only the Markdown-specific logic: block detection from `{start-...}` markers, the `markdown-mode`/`markdown-ts-mode` hooks, and the Markdown TAB command. Field state, IME switching, entry parsing and navigation live in `dpurge-fields.el` and `dpurge-entries.el`, which `dpurge-phraseforge-mode` also uses; their symbols use the `dpurge-field-*` prefix.
 
 #### Buffer-local state
 
 Important buffer-local variables include:
 
-- `dpurge-markdown-block-type`
-- `dpurge-markdown-block-lang`
-- `dpurge-markdown-block-script`
-- `dpurge-markdown-block-as`
-- `dpurge-markdown-current-field-state`
-- `dpurge-markdown-current-input-method`
-- `dpurge-markdown-current-font`
-- `dpurge-markdown-current-setup-function`
+- `dpurge-field-block-type`
+- `dpurge-field-block-lang`
+- `dpurge-field-block-script`
+- `dpurge-field-block-as`
+- `dpurge-field-current-field-state`
+- `dpurge-field-current-input-method`
+- `dpurge-field-current-font`
+- `dpurge-field-current-setup-function`
 
 These describe the current block and the active editing field/IME state.
 
@@ -90,7 +115,7 @@ These describe the current block and the active editing field/IME state.
 
 It defines a minor mode:
 
-- `dpurge-markdown-edit-mode`
+- `dpurge-field-edit-mode`
 
 This mode is enabled when point is inside structured entry blocks such as `vocabulary`, `models`, and `questions`.
 
@@ -130,7 +155,7 @@ checks the current block and updates the buffer-local state.
 
 Behavior:
 
-- inside structured entry blocks (`vocabulary`, `models`, `questions`, `parallel`, `parallel-dialog`): enable `dpurge-markdown-edit-mode`; in `parallel`/`parallel-dialog` blocks, `TAB` inserts the next `---` field separator and `M-RET` starts a new `===` record; `translation` and `transcription` fields are both forced left-to-right regardless of source script
+- inside structured entry blocks (`vocabulary`, `models`, `questions`, `parallel`, `parallel-dialog`): enable `dpurge-field-edit-mode`; in `parallel`/`parallel-dialog` blocks, `TAB` inserts the next `---` field separator and `M-RET` starts a new `===` record; `translation` and `transcription` fields are both forced left-to-right regardless of source script
 - inside text-like blocks (`text`, `dialog`): keep block metadata and update IME state from `as=`
 - outside special blocks: disable the minor mode and clear local state
 
@@ -157,7 +182,7 @@ The command:
 
 works like this:
 
-1. verify that `dpurge-markdown-edit-mode` is active
+1. verify that `dpurge-field-edit-mode` is active
 2. parse the current vocabulary entry line
 3. extract only the `phrase` field
 4. call `dpurge-dictionary-lookup` with the phrase, language, and script
@@ -167,6 +192,29 @@ If point is not in a vocabulary block, it raises:
 ```text
 Not inside a vocabulary block
 ```
+
+### `src/dpurge/dpurge-phraseforge-mode.el`
+
+`dpurge-phraseforge-mode` (derived from `text-mode`) is selected automatically for `*.ff` files. It reuses the field/IME machinery of `dpurge-markdown-mode`, but takes its settings from the YAML preamble (the lines before the first blank line) instead of a `{start-...}` block header:
+
+```yaml
+document: sharbatov-1998
+type: vocabulary
+data:
+  language: arb
+  script: arab
+translation:
+  language: pol
+  script: latn
+```
+
+- `type:` selects the block type through `dpurge-phraseforge-document-types` (currently only `vocabulary`; other types are parsed but get no field editing)
+- `data: language/script` selects the IME and direction of the phrase, grammar and transcription fields
+- `translation: language/script` selects the IME of the translation field (its `phrase` entry in `dpurge-vocabulary-language-config`); with no entry the field has no IME and is left-to-right
+- the preamble is parsed once and cached until a change touches it; `# comments` after values are ignored
+- the preamble and `=== N ===` separator lines have no field state
+- entry lines use the vocabulary syntax `phrase {grammar} [transcription] = translation (notes)`
+- `TAB`, `M-RET` and `C-c d` behave as in Markdown vocabulary blocks
 
 ### `src/dpurge/dpurge-dictionary.el`
 
