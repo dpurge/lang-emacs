@@ -11,9 +11,13 @@
 (require 'dpurge-lang-fonts)
 
 (defconst dpurge-phraseforge-document-types
-  '(("vocabulary" . vocabulary))
-  "Map the preamble `type:' value to a `dpurge-field' block type.
-Types missing here are parsed but get no field editing.")
+  '(("vocabulary" vocabulary nil)
+    ("dialog" dialog "source")
+    ("text" text "source"))
+  "Map the preamble `type:' value to (BLOCK-TYPE AS).
+BLOCK-TYPE is a `dpurge-field' block type; AS is the markdown `as='
+variant (nil when the type has none).  Types missing here are parsed but
+get no field editing.")
 
 (defun dpurge-phraseforge--unquote (value)
   "Return VALUE without a trailing `# comment', whitespace or matching quotes."
@@ -92,8 +96,9 @@ The result is cached until a change touches the preamble."
   "Update field editing state from the preamble and point position."
   (when (derived-mode-p 'dpurge-phraseforge-mode)
     (let* ((meta (dpurge-phraseforge-parse-preamble))
-           (block-type (cdr (assoc (plist-get meta :type)
-                                   dpurge-phraseforge-document-types))))
+           (document-type (cdr (assoc (plist-get meta :type)
+                                      dpurge-phraseforge-document-types)))
+           (block-type (car document-type)))
       (if (or (null block-type)
               (< (point) (plist-get meta :end))
               (dpurge-phraseforge-separator-line-p))
@@ -107,6 +112,7 @@ The result is cached until a change touches the preamble."
                     (plist-get meta :translation-script))
         (dpurge-field-apply-current-block
          (list :type block-type
+               :as (cadr document-type)
                :lang (plist-get meta :lang)
                :script (plist-get meta :script)))))))
 

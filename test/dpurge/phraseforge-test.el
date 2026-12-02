@@ -160,3 +160,35 @@
       (dpurge-test-ff-goto "كتا")
       (call-interactively #'dpurge-field-meta-ret)
       (should called))))
+
+(dolist (type '("dialog" "text"))
+  (let ((type type))
+    (eval
+     `(ert-deftest ,(intern (format "dpurge-phraseforge-%s-body-uses-source-ime-and-direction" type)) ()
+        (dpurge-test-with-ff-buffer ,type "=== 1a ===\n\nكتاب جديد\nسلام\n"
+          (dpurge-test-ff-goto "جدي")
+          (should (eq dpurge-field-block-type ',(intern type)))
+          (should (equal dpurge-field-block-as "source"))
+          (should (eq dpurge-field-current-field-state 'phrase))
+          (should (equal dpurge-field-current-input-method "dpurge-ara"))
+          (should (equal bidi-paragraph-direction 'right-to-left))
+          (dpurge-test-ff-goto "سلا")
+          (should (eq dpurge-field-current-field-state 'phrase))))
+     t)
+    (eval
+     `(ert-deftest ,(intern (format "dpurge-phraseforge-%s-preamble-and-separator-have-no-field-state" type)) ()
+        (dpurge-test-with-ff-buffer ,type "=== 1a ===\n\nكتاب\n"
+          (dpurge-test-ff-goto "كتا")
+          (should (eq dpurge-field-current-field-state 'phrase))
+          (dpurge-test-ff-goto "language: arb")
+          (should-not dpurge-field-current-field-state)
+          (dpurge-test-ff-goto "=== 1a")
+          (should-not dpurge-field-current-field-state)))
+     t)
+    (eval
+     `(ert-deftest ,(intern (format "dpurge-phraseforge-%s-tab-does-not-error" type)) ()
+        (dpurge-test-with-ff-buffer ,type "=== 1a ===\n\nكتاب\n"
+          (dpurge-test-ff-goto "كتا")
+          (call-interactively #'dpurge-field-tab)
+          (should (eq dpurge-field-block-type ',(intern type)))))
+     t)))

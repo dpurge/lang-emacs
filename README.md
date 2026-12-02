@@ -208,12 +208,13 @@ translation:
   script: latn
 ```
 
-- `type:` selects the block type through `dpurge-phraseforge-document-types` (currently only `vocabulary`; other types are parsed but get no field editing)
+- `type:` selects the block type through `dpurge-phraseforge-document-types` (`vocabulary`, `dialog` and `text`; other types are parsed but get no field editing)
 - `data: language/script` selects the IME and direction of the phrase, grammar and transcription fields
 - `translation: language/script` selects the IME of the translation field (its `phrase` entry in `dpurge-vocabulary-language-config`); with no entry the field has no IME and is left-to-right
 - the preamble is parsed once and cached until a change touches it; `# comments` after values are ignored
 - the preamble and `=== N ===` separator lines have no field state
-- entry lines use the vocabulary syntax `phrase {grammar} [transcription] = translation (notes)`
+- `type: vocabulary` entry lines use the vocabulary syntax `phrase {grammar} [transcription] = translation (notes)`
+- `type: dialog` and `type: text` have one field: the whole body is the `source` field (IME, direction and font from `data:`), with no TAB cycling, as in Markdown `text`/`dialog` blocks with `as=source`
 - `TAB`, `M-RET` and `C-c d` behave as in Markdown vocabulary blocks
 
 ### `src/dpurge/dpurge-dictionary.el`

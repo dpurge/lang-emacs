@@ -78,7 +78,7 @@ Structured state variables are now markdown-generic, not vocabulary-specific.
 ## PhraseForge `.ff` files
 - `dpurge-phraseforge-mode` must not require `dpurge-markdown-mode`; shared code belongs in `dpurge-fields.el`/`dpurge-entries.el`.
 - `dpurge-phraseforge-mode` is auto-selected for `*.ff` (see `dpurge-lang.el`); preamble = lines before the first blank line.
-- Supported `type:` values live in `dpurge-phraseforge-document-types` (only `vocabulary` today); add a row to support another type that has a matching block type.
+- Supported `type:` values live in `dpurge-phraseforge-document-types` (`vocabulary`, and `dialog`/`text` as a single `source` field); rows are `(type block-type as)`; add a row to support another type that has a matching block type.
 - The translation field uses the preamble's `translation:` language (`dpurge-field-translation-lang`/`-script`).
 
 ## Common pitfalls
