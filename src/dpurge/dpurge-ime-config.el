@@ -41,6 +41,13 @@
               (grammar :input-method nil)
               (translation :input-method nil)
               (notes :input-method nil)))
+    (("bel" "cyrl")
+     :direction left-to-right
+     :fields ((phrase :input-method "dpurge-bel" :input-method-file "bel")
+              (transcription :input-method nil)
+              (grammar :input-method nil)
+              (translation :input-method nil)
+              (notes :input-method nil)))
     (("bul" "cyrl")
      :direction left-to-right
      :fields ((phrase :input-method "dpurge-bul" :input-method-file "bul")
@@ -118,6 +125,13 @@
     (("epo" "latn")
      :direction left-to-right
      :fields ((phrase :input-method "dpurge-epo" :input-method-file "epo")
+              (transcription :input-method nil)
+              (grammar :input-method nil)
+              (translation :input-method nil)
+              (notes :input-method nil)))
+    (("est" "latn")
+     :direction left-to-right
+     :fields ((phrase :input-method "dpurge-est" :input-method-file "est")
               (transcription :input-method nil)
               (grammar :input-method nil)
               (translation :input-method nil)
@@ -266,6 +280,13 @@
               (grammar :input-method nil)
               (translation :input-method nil)
               (notes :input-method nil)))
+    (("sah" "cyrl")
+     :direction left-to-right
+     :fields ((phrase :input-method "dpurge-sah" :input-method-file "sah")
+              (transcription :input-method nil)
+              (grammar :input-method nil)
+              (translation :input-method nil)
+              (notes :input-method nil)))
     (("srp" "cyrl")
      :direction left-to-right
      :fields ((phrase :input-method "dpurge-srp" :input-method-file "srp")
@@ -314,6 +335,13 @@
      :fields ((phrase :input-method "dpurge-urd" :input-method-file "urd")
               (transcription :input-method "dpurge-indic-postfix"
                              :input-method-file "indic-postfix")
+              (grammar :input-method nil)
+              (translation :input-method nil)
+              (notes :input-method nil)))
+    (("uzb" "latn")
+     :direction left-to-right
+     :fields ((phrase :input-method "dpurge-uzb" :input-method-file "uzb")
+              (transcription :input-method nil)
               (grammar :input-method nil)
               (translation :input-method nil)
               (notes :input-method nil)))
