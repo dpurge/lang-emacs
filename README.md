@@ -13,7 +13,7 @@ The active code in `src/` is split into a thin startup layer and a few feature m
 - `src/dpurge/dpurge-fields.el` — shared field state, per-field IME/direction/font setup (no Markdown code)
 - `src/dpurge/dpurge-entries.el` — shared entry parsing, TAB field navigation, edit minor mode and lookup (no Markdown code)
 - `src/dpurge/dpurge-markdown-mode.el` — Markdown `{start-...}` block detection and the Markdown hooks/TAB on top of the shared code
-- `src/dpurge/dpurge-phraseforge-mode.el` — `dpurge-phraseforge-mode` for PhraseForge `*.ff` files (preamble-driven field/IME switching)
+- `src/dpurge/dpurge-phraseforge-mode.el` — `dpurge-phraseforge-mode` for PhraseForge `*.ff` files (preamble-driven field/IME switching; vocabulary, inflection tables, dialog, text)
 - `src/dpurge/dpurge-ime-config.el` — language/script → field IME configuration
 - `src/dpurge/dpurge-schema-config.el` — transition schemas for structured block types
 - `src/dpurge/dpurge-dictionary.el` — simple dictionary buffer and lookup stub
@@ -208,14 +208,64 @@ translation:
   script: latn
 ```
 
-- `type:` selects the block type through `dpurge-phraseforge-document-types` (`vocabulary`, `dialog` and `text`; other types are parsed but get no field editing)
+- `type:` selects the block type through `dpurge-phraseforge-document-types` (`vocabulary`, `inflection`, `dialog` and `text`; other types are parsed but get no field editing)
 - `data: language/script` selects the IME and direction of the phrase, grammar and transcription fields
 - `translation: language/script` selects the IME of the translation field (its `phrase` entry in `dpurge-vocabulary-language-config`); with no entry the field has no IME and is left-to-right
 - the preamble is parsed once and cached until a change touches it; `# comments` after values are ignored
-- the preamble and `=== N ===` separator lines have no field state
+- the preamble and `=== N ===` separator lines have no block state in `vocabulary`, `dialog` and `text` files: edit mode is off and the active input method is deactivated there. `//` comment lines are treated the same way in `vocabulary` files
 - `type: vocabulary` entry lines use the vocabulary syntax `phrase {grammar} [transcription] = translation (notes)`
+- `type: inflection` files hold inflection tables, see [Inflection tables](#inflection-tables)
 - `type: dialog` and `type: text` have one field: the whole body is the `source` field (IME, direction and font from `data:`), with no TAB cycling, as in Markdown `text`/`dialog` blocks with `as=source`
-- `TAB`, `M-RET` and `C-c d` behave as in Markdown vocabulary blocks
+- `TAB`, `M-RET` and `C-c d` behave as in Markdown vocabulary blocks (inflection files: see the key table below)
+
+#### Inflection tables
+
+A `type: inflection` file holds many words (one table each). The Emacs side matches the `ff` command-line tool's format for inflection tables and `//` comments.
+
+```text
+type: inflection
+data:
+  language: arb
+  script: arab
+translation:
+  language: pol
+  script: latn
+
+// a comment line
+=== kataba ===
+كتب {V} [kataba] = pisać (uwaga)
+## past
+كَتَبَ {3sg.m} [kataba] (he wrote)
+كَتَبَتْ {3sg.f} [katabat]
+```
+
+- the body is a list of entries; each starts with an `=== id ===` line (the id is free text)
+- the first content line of an entry is the lemma line `phrase {tags} [transcription] = translation (notes)`
+- `## tags` lines set block tags for the form lines that follow
+- every other content line is a form line `form {tags} [transcription] (notes)`; it has no translation field, so ` = ` there is plain text
+- `//` lines are comments
+
+Field state per line kind (`dpurge-inflection-line-kind`):
+
+| Line kind | Fields and state |
+| --- | --- |
+| `=== id ===` | id text is `phrase` (data-language IME, direction, font); the `===` delimiters have no field state |
+| lemma | `phrase`, `grammar`, `transcription`, `translation`, `notes` as in vocabulary; translation uses the IME of the header `translation:` language, none when the header has no `translation:` |
+| `## tags` | text after `## ` is `grammar` (no IME, left-to-right) |
+| form | `phrase`, `grammar`, `transcription`, `notes` |
+| `//` comment | no field state (also in vocabulary files) |
+| blank (inside the body) | counts as `phrase` (data-language IME on) |
+
+Grammar fields in inflection files are always left-to-right (in vocabulary files grammar follows the data direction). Whenever a body line has no field state, the active input method is deactivated; edit mode stays on across the whole inflection body.
+
+Keys in inflection files:
+
+| Key | Lemma / form line | `## tags` line | `=== id ===` line | `//` comment line | blank line |
+| --- | --- | --- | --- | --- | --- |
+| `TAB` | cycles fields (lemma: phrase, grammar, transcription, translation, notes; form: phrase, grammar, transcription, notes), creating missing field text ` {}`, ` []`, ` = `, ` ()`; empty `{}`/`[]` are removed as in vocabulary | goes to the end of the line | goes to the start of the next line | inserts a TAB character | `indent-for-tab-command` |
+| `M-RET` | opens a new empty form line below (data-language IME on) | same | same | does nothing | does nothing |
+| `C-u M-RET` | opens a `## ` line below and puts point after it (grammar field) | same | same | does nothing | does nothing |
+| `C-c d` | looks up the phrase (on a form line the phrase region includes any ` = x` text) | `user-error` | `user-error` | `user-error` | `user-error` |
 
 ### `src/dpurge/dpurge-dictionary.el`
 
@@ -351,6 +401,10 @@ each field holds a dialog turn or heading instead of plain prose, and
 `as=` is not accepted (both columns' languages are already fixed by
 field position).
 
+### PhraseForge files
+
+`*.ff` files do not use `{start-...}` markers. After the YAML preamble, `type: vocabulary` files use the Vocabulary line syntax above, and `type: inflection` files use `=== id ===` entries with a lemma line, `## tags` lines, form lines `form {tags} [transcription] (notes)` and `//` comments; see `dpurge-phraseforge-mode` and "Inflection tables" above.
+
 ## Typical control flow
 
 When you open a Markdown file:
@@ -394,6 +448,7 @@ The repository also provides cross-platform tasks in `Taskfile.yml`:
 Current limitations:
 
 - dictionary lookup is only a stub
+- ERT tests run in batch Emacs and cannot exercise interactive input or IME key handling; real keyboard IME input and font rendering are checked by hand
 - block parsing is regex-based and line-oriented
 - some structured editing logic is still duplicated across block types
 - `dpurge.el` uses `~/.emacs.d/...` paths directly

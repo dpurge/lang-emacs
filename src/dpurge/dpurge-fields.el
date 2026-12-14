@@ -134,7 +134,7 @@ Set by `dpurge-phraseforge-mode' from the file preamble.")
   "Apply editing setup for FIELD."
   (setq-local dpurge-field-current-field-state field)
   (setq-local dpurge-questions-current-field field)
-  (when (and (memq dpurge-field-block-type '(vocabulary models questions text dialog parallel parallel-dialog))
+  (when (and (memq dpurge-field-block-type '(vocabulary inflection models questions text dialog parallel parallel-dialog))
              field
              (not (eq field 'done)))
     (dpurge-field-apply-field-settings field)))
@@ -153,7 +153,7 @@ Set by `dpurge-phraseforge-mode' from the file preamble.")
 
 (defun dpurge-field-structured-block-p (type)
   "Return non-nil when TYPE supports structured field navigation."
-  (memq type '(vocabulary models questions parallel parallel-dialog)))
+  (memq type '(vocabulary inflection models questions parallel parallel-dialog)))
 
 (defun dpurge-field-finish-field-editing ()
   "Move to end of line and mark structured field editing as done."

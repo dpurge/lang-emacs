@@ -60,11 +60,91 @@ this covers both block types with no separate regex).  Returns
         (1 'translation)
         (_ 'transcription)))))
 
+;;; Inflection tables (`type: inflection' in PhraseForge files)
+
+(defun dpurge-inflection-entry-start ()
+  "Return the position where the entry around point starts looking upward.
+This is the line after the nearest preceding `===' line, else the line
+after the first blank line (the end of the preamble), else `point-min'."
+  (save-excursion
+    (forward-line 0)
+    (if (re-search-backward "^===" nil t)
+        (line-beginning-position 2)
+      (goto-char (point-min))
+      (if (re-search-forward "^[ \t]*$" nil t)
+          (line-beginning-position 2)
+        (point-min)))))
+
+(defun dpurge-inflection-content-line-p ()
+  "Return non-nil when the current line is not blank, a comment or a `##' line."
+  (save-excursion
+    (forward-line 0)
+    (not (looking-at-p "[ \t]*\\(?:$\\|//\\|##\\)"))))
+
+(defun dpurge-inflection-line-kind ()
+  "Return the kind of the current line of an inflection table.
+One of `id' (`=== id ==='), `comment', `blank', `block' (`## ...'),
+`lemma' (first content line after an `===' line) or `form'."
+  (save-excursion
+    (forward-line 0)
+    (cond
+     ((looking-at-p "===") 'id)
+     ((looking-at-p "[ \t]*//") 'comment)
+     ((looking-at-p "[ \t]*$") 'blank)
+     ((looking-at-p "[ \t]*##") 'block)
+     (t
+      (let ((start (dpurge-inflection-entry-start))
+            (kind 'lemma))
+        (while (and (eq kind 'lemma) (> (point) start))
+          (forward-line -1)
+          (when (and (>= (point) start) (dpurge-inflection-content-line-p))
+            (setq kind 'form)))
+        kind)))))
+
+(defun dpurge-inflection-current-field ()
+  "Return the field at point in an inflection table, or nil for none."
+  (let ((pt (point)))
+    (pcase (dpurge-inflection-line-kind)
+      ('id (save-excursion
+             (forward-line 0)
+             (and (looking-at "=== \\(.+\\) ===[ \t]*$")
+                  (<= (match-beginning 1) pt (match-end 1))
+                  'phrase)))
+      ('block (save-excursion
+                (forward-line 0)
+                (and (looking-at "[ \t]*## ?")
+                     (>= pt (match-end 0))
+                     'grammar)))
+      ('lemma (dpurge-vocabulary-point-field (dpurge-vocabulary-line-info)))
+      ('form (dpurge-vocabulary-point-field (dpurge-vocabulary-line-info t)))
+      ('blank 'phrase)
+      (_ nil))))
+
+(defun dpurge-inflection-new-line (&optional tags)
+  "Open a new empty form line below the current inflection line.
+With TAGS, open a `## ' line instead.  Return non-nil when a line was
+opened; comment and blank lines are left alone."
+  (when (memq (dpurge-inflection-line-kind) '(id lemma form block))
+    (end-of-line)
+    (insert "\n" (if tags "## " ""))
+    (dpurge-field-setup-field-editing (if tags 'grammar 'phrase))
+    t))
+
+(defun dpurge-inflection-tab ()
+  "TAB in an inflection table: cycle fields, or move by line kind."
+  (pcase (dpurge-inflection-line-kind)
+    ((or 'lemma 'form) (dpurge-vocabulary-next-field))
+    ('block (end-of-line))
+    ('id (forward-line 1))
+    (_ (indent-for-tab-command))))
+
 (defun dpurge-field-current-field ()
   "Return the current editable field based on block type and point."
   (cond
    ((eq dpurge-field-block-type 'vocabulary)
     (dpurge-vocabulary-point-field (dpurge-vocabulary-line-info)))
+   ((eq dpurge-field-block-type 'inflection)
+    (dpurge-inflection-current-field))
    ((eq dpurge-field-block-type 'models)
     (dpurge-model-point-field (dpurge-model-line-info)))
    ((eq dpurge-field-block-type 'questions)
@@ -98,8 +178,11 @@ this covers both block types with no separate regex).  Returns
   "Return non-nil when buffer text between START and END is only whitespace."
   (string-empty-p (string-trim (buffer-substring-no-properties start end))))
 
-(defun dpurge-vocabulary-line-info ()
-  "Return parsed field positions for the current vocabulary line."
+(defun dpurge-vocabulary-line-info (&optional form-p)
+  "Return parsed field positions for the current vocabulary line.
+With FORM-P, parse an inflection form line instead: it has no
+translation, so `=' is ordinary phrase text and notes `(..)' follow the
+transcription directly."
   (save-excursion
     (let* ((line-start (line-beginning-position))
            (line-end (line-end-position))
@@ -114,7 +197,8 @@ this covers both block types with no separate regex).  Returns
       (setq pos (point))
       (let ((phrase-end pos))
         (while (and (< phrase-end content-end)
-                    (not (memq (char-after phrase-end) '(123 91 61 40))))
+                    (not (memq (char-after phrase-end)
+                               (if form-p '(123 91 40) '(123 91 61 40)))))
           (setq phrase-end (1+ phrase-end)))
         (when (> phrase-end pos)
           (setq phrase (cons pos phrase-end)))
@@ -142,7 +226,13 @@ this covers both block types with no separate regex).  Returns
       (goto-char pos)
       (skip-chars-forward " \t" content-end)
       (setq pos (point))
-      (when (eq (char-after pos) 61)
+      (when (and form-p (eq (char-after pos) 40))
+        (let ((close (save-excursion
+                       (goto-char (1+ pos))
+                       (search-forward ")" line-end t))))
+          (when close
+            (setq notes (cons pos close)))))
+      (when (and (not form-p) (eq (char-after pos) 61))
         (let* ((translation-start (progn
                                     (goto-char (1+ pos))
                                     (skip-chars-forward " \t" content-end)
@@ -474,16 +564,21 @@ to call from the M-RET dispatcher.  Shared by `parallel' and
     (insert "\n\n===\n\n")
     (dpurge-field-setup-field-editing 'phrase)))
 
-(defun dpurge-field-meta-ret ()
-  "M-RET dispatcher: new record in parallel blocks, fallthrough elsewhere."
-  (interactive)
-  (if (memq dpurge-field-block-type '(parallel parallel-dialog))
-      (dpurge-parallel-new-record)
+(defun dpurge-field-meta-ret (&optional tags)
+  "M-RET dispatcher: new record in parallel blocks, new line in inflection
+tables (a `## ' line with prefix argument TAGS), fallthrough elsewhere."
+  (interactive "P")
+  (cond
+   ((memq dpurge-field-block-type '(parallel parallel-dialog))
+    (dpurge-parallel-new-record))
+   ((and (eq dpurge-field-block-type 'inflection)
+         (dpurge-inflection-new-line tags)))
+   (t
     (let* ((dpurge-field-edit-mode nil)
            (command (key-binding (kbd "M-RET"))))
       ;; Some modes (e.g. `text-mode') bind nothing to M-RET.
       (when (commandp command)
-        (call-interactively command)))))
+        (call-interactively command))))))
 
 (defun dpurge-parallel-field-end (field-start)
   "Return the position at the end of the parallel field that begins at FIELD-START.
@@ -563,19 +658,27 @@ first line of the current field."
         (insert "\n---\n")
         (dpurge-field-setup-field-editing next)))))
 
+(defun dpurge-vocabulary-next-field-name (field form-p)
+  "Return the field after FIELD; inflection form lines (FORM-P) skip translation."
+  (let ((next (dpurge-field-next-field-name 'vocabulary field)))
+    (if (and form-p (eq next 'translation)) 'notes next)))
+
 (defun dpurge-vocabulary-next-field ()
-  "Move to the next vocabulary field, inserting syntax as needed."
+  "Move to the next vocabulary field, inserting syntax as needed.
+Also used for lemma and form lines of inflection tables."
   (interactive)
-  (unless (eq dpurge-field-block-type 'vocabulary)
+  (unless (memq dpurge-field-block-type '(vocabulary inflection))
     (user-error "Not inside a vocabulary block"))
-  (let* ((info (dpurge-vocabulary-line-info))
+  (let* ((form-p (and (eq dpurge-field-block-type 'inflection)
+                      (eq (dpurge-inflection-line-kind) 'form)))
+         (info (dpurge-vocabulary-line-info form-p))
          (field (dpurge-vocabulary-point-field info)))
     (when (dpurge-vocabulary-field-empty-p field info)
       (pcase field
         ((or 'grammar 'transcription)
          (dpurge-vocabulary-delete-empty-field field info)
-         (setq info (dpurge-vocabulary-line-info))
-         (let ((next (dpurge-field-next-field-name 'vocabulary field)))
+         (setq info (dpurge-vocabulary-line-info form-p))
+         (let ((next (dpurge-vocabulary-next-field-name field form-p)))
            (if (plist-get info next)
                (dpurge-vocabulary-move-to-existing next info)
              (dpurge-vocabulary-insert-missing-field next info)))
@@ -585,7 +688,7 @@ first line of the current field."
          (dpurge-field-finish-field-editing)
          (setq field nil))))
     (when field
-      (let ((next (dpurge-field-next-field-name 'vocabulary field)))
+      (let ((next (dpurge-vocabulary-next-field-name field form-p)))
         (if (eq next 'done)
             (dpurge-field-finish-field-editing)
           (if (plist-get info next)
@@ -650,12 +753,21 @@ first line of the current field."
               (dpurge-field-move-to-existing-field info next)
             (dpurge-field-insert-missing-field 'questions info next)))))))
 
+(defun dpurge-field-lookup-line-kind ()
+  "Return `entry' outside inflection tables, else the inflection line kind."
+  (if (eq dpurge-field-block-type 'inflection)
+      (dpurge-inflection-line-kind)
+    'entry))
+
 (defun dpurge-vocabulary-lookup ()
   "Look up the phrase from the current vocabulary entry line."
   (interactive)
   (unless dpurge-field-edit-mode
     (user-error "Not inside a vocabulary block"))
-  (let* ((info (dpurge-vocabulary-line-info))
+  (unless (memq (dpurge-field-lookup-line-kind) '(entry lemma form))
+    (user-error "No phrase on this line"))
+  (let* ((info (dpurge-vocabulary-line-info
+                (eq (dpurge-field-lookup-line-kind) 'form)))
          (phrase-region (plist-get info 'phrase))
          (phrase (and phrase-region
                       (string-trim
@@ -677,6 +789,7 @@ Modes with extra TAB behaviour set this buffer-locally.")
   (interactive)
   (pcase dpurge-field-block-type
     ('vocabulary (dpurge-vocabulary-next-field))
+    ('inflection (dpurge-inflection-tab))
     ('models (dpurge-model-next-field))
     ('questions (dpurge-questions-next-field))
     ((or 'parallel 'parallel-dialog) (dpurge-parallel-next-field))

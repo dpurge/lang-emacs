@@ -6,6 +6,7 @@
                               (transcription . translation)
                               (translation . notes)
                               (notes . done)))
+    (inflection :field-directions ((grammar . left-to-right)))
     (models :transitions ((phrase . transcription)
                           (transcription . translation)
                           (translation . notes)

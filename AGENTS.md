@@ -23,6 +23,7 @@ Legacy / archived files live in `old/` and should not be edited unless explicitl
 - `test/dpurge/ime-test.el` — IME/config tests
 - `test/dpurge/fonts-test.el` — script font tests
 - `test/dpurge/phraseforge-test.el` — `.ff` mode tests
+- `test/dpurge/phraseforge-inflection-test.el` — `type: inflection` tests (line kinds, fields, TAB, M-RET, lookup)
 - `test/dpurge/test-setup.el` — shared test setup
 - `test/run-tests.el` — suite entrypoint
 - `Taskfile.yml` — `install`, `uninstall`, `doctor`, `test`
@@ -39,6 +40,8 @@ This runs:
 ```sh
 emacs --batch -Q -L ./src/dpurge -L ./src/dpurge/ime -l test/run-tests.el -f ert-run-tests-batch-and-exit
 ```
+
+Always wrap batch runs in a hard timeout, for example `timeout 100 emacs --batch ...`. Never start a GUI or interactive Emacs: the tests cover batch behaviour only, and real keyboard IME input and font rendering are checked by hand.
 
 If you change install logic, also consider:
 
@@ -78,7 +81,9 @@ Structured state variables are now markdown-generic, not vocabulary-specific.
 ## PhraseForge `.ff` files
 - `dpurge-phraseforge-mode` must not require `dpurge-markdown-mode`; shared code belongs in `dpurge-fields.el`/`dpurge-entries.el`.
 - `dpurge-phraseforge-mode` is auto-selected for `*.ff` (see `dpurge-lang.el`); preamble = lines before the first blank line.
-- Supported `type:` values live in `dpurge-phraseforge-document-types` (`vocabulary`, and `dialog`/`text` as a single `source` field); rows are `(type block-type as)`; add a row to support another type that has a matching block type.
+- Supported `type:` values live in `dpurge-phraseforge-document-types` (`vocabulary`, `inflection`, and `dialog`/`text` as a single `source` field); rows are `(type block-type as)`; add a row to support another type that has a matching block type.
+- `type: inflection` (tables with `=== id ===` entries, lemma line, `## tags` lines, form lines, `//` comments) is classified line by line by `dpurge-inflection-line-kind` in `dpurge-entries.el`; related code: `dpurge-inflection-current-field`, `dpurge-inflection-tab`, `dpurge-inflection-new-line`, `dpurge-vocabulary-line-info` with FORM-P (form lines have no translation), `dpurge-field-lookup-line-kind`. Its grammar fields are left-to-right (`dpurge-schema-config.el`). `//` comment lines have no field state in inflection and vocabulary files (`dpurge-phraseforge-comment-line-p`, `dpurge-phraseforge-inert-line-p`).
+- A body line without field state deactivates the active input method (`dpurge-phraseforge-drop-field-editing`; separator and preamble lines too).
 - The translation field uses the preamble's `translation:` language (`dpurge-field-translation-lang`/`-script`).
 
 ## Common pitfalls
@@ -91,6 +96,8 @@ Structured state variables are now markdown-generic, not vocabulary-specific.
 - `text` and `dialog` blocks do not use tab-cycling, only IME switching by `as=`.
 - When block support changes, update `README.md` and `AGENTS.md` together so the docs stay aligned.
 - `parallel` fields are **multi-line**: field boundaries are lone `---` lines (exactly `^---$`) and record boundaries are lone `===` lines (exactly `^===$`). These are NOT markdown thematic breaks (`***`, `----`, `- - -` etc.) — only the exact 3-character forms count, matching the cli-tools parser byte-for-byte. The `transcription` (and `translation`) fields in parallel blocks are force-pinned **left-to-right** via the schema `:field-directions` key, even when the source language is RTL. This override is `parallel`-only; vocabulary/models/questions/text/dialog are unaffected.
+- Do NOT bind `M-RET` in `dpurge-phraseforge-mode-map`: `dpurge-field-meta-ret` falls through to the previous `M-RET` binding and would recurse into itself.
+- Inflection files keep `dpurge-field-edit-mode` on across the whole body (lines without a field only drop the field state, see `dpurge-phraseforge-inert-line-p`); `M-RET` does nothing on comment and blank lines.
 - Windows install uses PowerShell symlinks; Unix install uses `ln -sfn`.
 
 ## Preferred next-step style

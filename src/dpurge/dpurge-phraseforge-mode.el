@@ -12,6 +12,7 @@
 
 (defconst dpurge-phraseforge-document-types
   '(("vocabulary" vocabulary nil)
+    ("inflection" inflection nil)
     ("dialog" dialog "source")
     ("text" text "source"))
   "Map the preamble `type:' value to (BLOCK-TYPE AS).
@@ -92,6 +93,29 @@ The result is cached until a change touches the preamble."
     (beginning-of-line)
     (looking-at-p "===")))
 
+(defun dpurge-phraseforge-comment-line-p ()
+  "Return non-nil when point is on a `//' comment line."
+  (save-excursion
+    (forward-line 0)
+    (looking-at-p "[ \t]*//")))
+
+(defun dpurge-phraseforge-inert-line-p (block-type)
+  "Return non-nil when point's line gets no block state for BLOCK-TYPE.
+Inflection tables never do: their lines without a field keep the block
+(and its keys) and only drop the field state, see
+`dpurge-phraseforge-update-block-mode'."
+  (and (not (eq block-type 'inflection))
+       (or (dpurge-phraseforge-separator-line-p)
+           (and (eq block-type 'vocabulary)
+                (dpurge-phraseforge-comment-line-p)))))
+
+(defun dpurge-phraseforge-drop-field-editing ()
+  "Turn off the input method and font of the previous field."
+  (when current-input-method
+    (deactivate-input-method))
+  (setq-local dpurge-field-current-input-method nil)
+  (setq-local dpurge-field-current-font nil))
+
 (defun dpurge-phraseforge-update-block-mode ()
   "Update field editing state from the preamble and point position."
   (when (derived-mode-p 'dpurge-phraseforge-mode)
@@ -101,10 +125,12 @@ The result is cached until a change touches the preamble."
            (block-type (car document-type)))
       (if (or (null block-type)
               (< (point) (plist-get meta :end))
-              (dpurge-phraseforge-separator-line-p))
+              (dpurge-phraseforge-inert-line-p block-type))
           (progn
             (when dpurge-field-edit-mode
               (dpurge-field-edit-mode -1))
+            (when current-input-method
+              (deactivate-input-method))
             (dpurge-field-clear-structured-state))
         (setq-local dpurge-field-translation-lang
                     (plist-get meta :translation-lang))
@@ -114,7 +140,9 @@ The result is cached until a change touches the preamble."
          (list :type block-type
                :as (cadr document-type)
                :lang (plist-get meta :lang)
-               :script (plist-get meta :script)))))))
+               :script (plist-get meta :script)))
+        (unless dpurge-field-current-field-state
+          (dpurge-phraseforge-drop-field-editing))))))
 
 (defun dpurge-phraseforge-script-at-position (_position)
   "Return the preamble's `data: script', the same for the whole file."
