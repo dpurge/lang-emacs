@@ -83,6 +83,8 @@ tasks:
           if ($null -eq $target -or $target -ne $check.Target) {
             throw "Unexpected target for $($check.Path): $target" }
         }
+        $ffimeLink = Join-Path $emacsDir 'ffime'
+        if (-not (Test-Path $ffimeLink -PathType Any)) { throw "Missing: $ffimeLink (run task install in the ff-ime repository)" }
         $emacsFile = Join-Path $HOME '.emacs'
         if (-not (Test-Path $emacsFile -PathType Leaf)) { throw "Missing: $emacsFile" }
         $content = Get-Content $emacsFile -Raw
@@ -102,6 +104,7 @@ tasks:
         check_link "$emacs_dir/init.el" "$repo/src/init.el"
         check_link "$emacs_dir/dpurge.el" "$repo/src/dpurge.el"
         check_link "$emacs_dir/dpurge" "$repo/src/dpurge"
+        [ -L "$emacs_dir/ffime" ] || { echo "Missing $emacs_dir/ffime: run task install in the ff-ime repository" >&2; exit 1; }
         if [ -d "$repo/old/public" ]; then
           check_link "$emacs_dir/public" "$repo/old/public"
         fi
@@ -113,7 +116,7 @@ tasks:
   test:
     desc: Run ERT tests for the Markdown integration
     cmds:
-      - emacs --batch -Q -L ./src/dpurge -L ./src/dpurge/ime -l test/run-tests.el -f ert-run-tests-batch-and-exit
+      - emacs --batch -Q -L ./src/dpurge -l test/run-tests.el -f ert-run-tests-batch-and-exit
 
   default:
     desc: Run tests

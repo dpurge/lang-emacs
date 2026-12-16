@@ -18,7 +18,7 @@ Legacy / archived files live in `old/` and should not be edited unless explicitl
 - `src/dpurge/dpurge-phraseforge-mode.el` — major mode for `*.ff` files; reads the YAML preamble and reuses the markdown field/IME code
 - `src/dpurge/dpurge-ime-config.el` — language/script → field IME config
 - `src/dpurge/dpurge-schema-config.el` — block transition schemas
-- `src/dpurge/ime/*.el` — IME implementations
+- input methods live in the `ff-ime` repository (`~/.emacs.d/ffime`, `task install` there); the old `src/dpurge/ime/` is `old/ime/`
 - `test/dpurge/markdown-test.el` — block/navigation tests
 - `test/dpurge/ime-test.el` — IME/config tests
 - `test/dpurge/fonts-test.el` — script font tests
@@ -38,7 +38,7 @@ task test
 This runs:
 
 ```sh
-emacs --batch -Q -L ./src/dpurge -L ./src/dpurge/ime -l test/run-tests.el -f ert-run-tests-batch-and-exit
+emacs --batch -Q -L ./src/dpurge -l test/run-tests.el -f ert-run-tests-batch-and-exit
 ```
 
 Always wrap batch runs in a hard timeout, for example `timeout 100 emacs --batch ...`. Never start a GUI or interactive Emacs: the tests cover batch behaviour only, and real keyboard IME input and font rendering are checked by hand.
@@ -68,13 +68,12 @@ Field/IME behavior is split like this:
 - Keep changes small and local.
 - Prefer extending config files over hardcoding new language logic in multiple places.
 - Do not reintroduce legacy `jdp-` names in active `src/` code unless explicitly asked.
-- IME names in active code should use `dpurge-` prefix for custom IMEs.
+- IME ids in `dpurge-ime-config.el` are the `ff-ime` ids, `<lang>-<script>` (ISO 639-3, ISO 15924); the config test checks that each id is registered when `ff-ime` is on the load path (add `-L ~/.emacs.d/ffime`).
 - When renaming fields or schemas, update both runtime code and tests.
 
 ## Current naming conventions
-Custom IMEs:
-- file names are short, e.g. `heb.el`, `urd.el`, `zho-pinyin.el`
-- provided input method names are `dpurge-*`, e.g. `dpurge-heb`
+Input methods (in `ff-ime`):
+- ids are `<lang>-<script>`, e.g. `heb-hebr`, `urd-arab`; a second scheme for the same script has a suffix (`kor-kore-kbd`, `cmn-hans-tone`)
 
 Structured state variables are now markdown-generic, not vocabulary-specific.
 

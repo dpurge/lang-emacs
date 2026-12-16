@@ -12,9 +12,6 @@
 (add-to-list 'load-path
              (expand-file-name "../../src/dpurge"
                                (file-name-directory (or load-file-name buffer-file-name))))
-(add-to-list 'load-path
-             (expand-file-name "../../src/dpurge/ime"
-                               (file-name-directory (or load-file-name buffer-file-name))))
 
 (require 'dpurge-lang)
 

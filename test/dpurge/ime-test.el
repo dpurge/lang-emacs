@@ -1,18 +1,6 @@
 (load (expand-file-name "test-setup.el"
                         (file-name-directory (or load-file-name buffer-file-name))))
 
-(ert-deftest dpurge-urd-ime-contains-core-mappings ()
-  (let ((source (buffer-string)))
-    (with-temp-buffer
-      (insert-file-contents (expand-file-name "../../src/dpurge/ime/urd.el"
-                                              dpurge-test-directory))
-      (setq source (buffer-string)))
-    (should (string-match-p (regexp-quote "\"dpurge-urd\"") source))
-    (should (string-match-p (regexp-quote "(\"bh\" \"بھ\")") source))
-    (should (string-match-p (regexp-quote "(\"R\" \"ڑ\")") source))
-    (should (string-match-p (regexp-quote "(\"w`\" \"ؤ\")") source))
-    (should (string-match-p (regexp-quote "(\"ii\" \"ً\")") source))))
-
 (ert-deftest dpurge-vocabulary-arabic-phrase-field-configures-ime-and-direction ()
   (with-temp-buffer
     (insert "{start-vocabulary lang=ara script=arab}\nسلام {} [salām] = peace\n{end-vocabulary}\n")
@@ -24,7 +12,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-ara"))
+    (should (equal dpurge-field-current-input-method "ara-arab"))
     (should (equal bidi-paragraph-direction 'right-to-left))))
 
 (ert-deftest dpurge-vocabulary-arabic-transcription-field-configures-ime ()
@@ -38,7 +26,7 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-semitic-postfix"))))
+                   "sem-latn"))))
 
 (ert-deftest dpurge-vocabulary-armenian-phrase-field-configures-ime ()
   (with-temp-buffer
@@ -51,7 +39,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-hye"))))
+    (should (equal dpurge-field-current-input-method "hye-armn"))))
 
 (ert-deftest dpurge-vocabulary-georgian-phrase-field-configures-ime ()
   (with-temp-buffer
@@ -64,7 +52,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-kat"))))
+    (should (equal dpurge-field-current-input-method "kat-geor"))))
 
 (ert-deftest dpurge-vocabulary-hebrew-phrase-field-configures-ime-and-direction ()
   (dpurge-test-with-vocabulary-buffer "שלום {} [šālōm] = peace"
@@ -72,7 +60,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-heb"))
+    (should (equal dpurge-field-current-input-method "heb-hebr"))
     (should (equal bidi-paragraph-direction 'right-to-left))))
 
 (ert-deftest dpurge-vocabulary-hebrew-transcription-field-configures-ime ()
@@ -81,7 +69,7 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-semitic-postfix"))))
+                   "sem-latn"))))
 
 (ert-deftest dpurge-vocabulary-hebrew-translation-field-clears-ime ()
   (dpurge-test-with-vocabulary-buffer "שלום {} [šālōm] = peace"
@@ -101,7 +89,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-hin"))))
+    (should (equal dpurge-field-current-input-method "hin-deva"))))
 
 (ert-deftest dpurge-vocabulary-hindi-transcription-field-configures-ime ()
   (with-temp-buffer
@@ -114,7 +102,7 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-indic-postfix"))))
+                   "inc-latn"))))
 
 (ert-deftest dpurge-vocabulary-manchu-phrase-field-configures-ime ()
   (with-temp-buffer
@@ -127,7 +115,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-mnc"))))
+    (should (equal dpurge-field-current-input-method "mnc-mong"))))
 
 (ert-deftest dpurge-vocabulary-japanese-phrase-field-configures-ime ()
   (with-temp-buffer
@@ -140,7 +128,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "japanese"))))
+    (should (equal dpurge-field-current-input-method "jpn-jpan"))))
 
 (ert-deftest dpurge-vocabulary-korean-phrase-field-configures-ime ()
   (with-temp-buffer
@@ -153,7 +141,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "korean-ipa-romaja"))
+    (should (equal dpurge-field-current-input-method "kor-kore"))
     (should (equal dpurge-field-current-font '(:height 192)))))
 
 (ert-deftest dpurge-vocabulary-mandarin-config-entry-is-correct ()
@@ -162,13 +150,9 @@
           (transcription (dpurge-field-config-for-field "cmn" script 'transcription))
           (config (dpurge-field-language-settings "cmn" script)))
       (should (equal (plist-get config :direction) 'left-to-right))
-      (should (equal (plist-get phrase :input-method) "pyim"))
-      (should (eq (plist-get phrase :setup-function)
-                  'dpurge-vocabulary-setup-cmn-phrase))
+      (should (equal (plist-get phrase :input-method) (format "cmn-%s" script)))
       (should (equal (plist-get transcription :input-method)
-                     "dpurge-zho-pinyin"))
-      (should (equal (plist-get transcription :input-method-file)
-                     "zho-pinyin")))))
+                     "cmn-latn")))))
 
 (ert-deftest dpurge-vocabulary-mandarin-phrase-field-configures-shuangpin ()
   (with-temp-buffer
@@ -181,10 +165,8 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "pyim"))
-    (should (equal dpurge-field-current-font '(:height 192)))
-    (should (eq dpurge-field-current-setup-function
-                'dpurge-vocabulary-setup-cmn-phrase))))
+    (should (equal dpurge-field-current-input-method "cmn-hans"))
+    (should (equal dpurge-field-current-font '(:height 192)))))
 
 (ert-deftest dpurge-vocabulary-mandarin-transcription-field-configures-pinyin ()
   (with-temp-buffer
@@ -197,7 +179,7 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-zho-pinyin"))))
+                   "cmn-latn"))))
 
 (ert-deftest dpurge-vocabulary-traditional-mandarin-phrase-field-configures-shuangpin ()
   (with-temp-buffer
@@ -210,10 +192,8 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "pyim"))
-    (should (equal dpurge-field-current-font '(:height 192)))
-    (should (eq dpurge-field-current-setup-function
-                'dpurge-vocabulary-setup-cmn-phrase))))
+    (should (equal dpurge-field-current-input-method "cmn-hant"))
+    (should (equal dpurge-field-current-font '(:height 192)))))
 
 (ert-deftest dpurge-vocabulary-traditional-mandarin-transcription-field-configures-pinyin ()
   (with-temp-buffer
@@ -226,7 +206,7 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-zho-pinyin"))))
+                   "cmn-latn"))))
 
 (ert-deftest dpurge-vocabulary-mandarin-translation-field-clears-ime ()
   (with-temp-buffer
@@ -251,7 +231,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-fas"))
+    (should (equal dpurge-field-current-input-method "fas-arab"))
     (should (equal dpurge-field-current-font '(:height 192)))
     (should (equal bidi-paragraph-direction 'right-to-left))))
 
@@ -266,58 +246,46 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-semitic-postfix"))))
+                   "sem-latn"))))
 
 (ert-deftest dpurge-vocabulary-ported-ime-configs-have-nil-transcription ()
-  (dolist (entry '(("aze" "latn" "dpurge-aze" "aze")
-                   ("bul" "cyrl" "dpurge-bul" "bul")
-                   ("ces" "latn" "dpurge-ces" "ces")
-                   ("chu" "cyrl" "dpurge-chu" "chu")
-                   ("cop" "copt" "dpurge-cop" "cop")
-                   ("crh" "latn" "dpurge-crh" "crh")
-                   ("dan" "latn" "dpurge-dan" "dan")
-                   ("deu" "latn" "dpurge-deu" "deu")
-                   ("ell" "grek" "dpurge-ell" "ell")
-                   ("epo" "latn" "dpurge-epo" "epo")
-                   ("fin" "latn" "dpurge-fin" "fin")
-                   ("fra" "latn" "dpurge-fra" "fra")
-                   ("grc" "grek" "dpurge-grc" "grc")
-                   ("greek-polytonic" "grek" "dpurge-greek-polytonic" "greek-polytonic")
-                   ("hye" "armn" "dpurge-hye" "hye")
-                   ("hun" "latn" "dpurge-hun" "hun")
-                   ("ita" "latn" "dpurge-ita" "ita")
-                   ("kaz" "cyrl" "dpurge-kaz" "kaz")
-                   ("kat" "geor" "dpurge-kat" "kat")
-                   ("kir" "cyrl" "dpurge-kir" "kir")
-                   ("lav" "latn" "dpurge-lav" "lav")
-                   ("lit" "latn" "dpurge-lit" "lit")
-                   ("mnc" "mong" "dpurge-mnc" "mnc")
-                   ("ron" "latn" "dpurge-ron" "ron")
-                   ("rus" "cyrl" "dpurge-rus" "rus")
-                   ("srp" "cyrl" "dpurge-srp" "srp")
-                   ("swe" "latn" "dpurge-swe" "swe")
-                   ("tat" "cyrl" "dpurge-tat" "tat")
-                   ("tgk" "cyrl" "dpurge-tgk" "tgk")
-                   ("tur" "latn" "dpurge-tur" "tur")
-                   ("vie" "latn" "dpurge-vie" "vie")
-                   ("yid" "hebr" "dpurge-yid" "yid")))
+  (dolist (entry '(("aze" "latn" "aze-latn" "aze")
+                   ("bul" "cyrl" "bul-cyrl" "bul")
+                   ("ces" "latn" "ces-latn" "ces")
+                   ("chu" "cyrl" "chu-cyrl" "chu")
+                   ("cop" "copt" "cop-copt" "cop")
+                   ("crh" "latn" "crh-latn" "crh")
+                   ("dan" "latn" "dan-latn" "dan")
+                   ("deu" "latn" "deu-latn" "deu")
+                   ("ell" "grek" "ell-grek" "ell")
+                   ("epo" "latn" "epo-latn" "epo")
+                   ("fin" "latn" "fin-latn" "fin")
+                   ("fra" "latn" "fra-latn" "fra")
+                   ("grc" "grek" "grc-grek" "grc")
+                   ("greek-polytonic" "grek" "grc-grek-polytonic" "greek-polytonic")
+                   ("hye" "armn" "hye-armn" "hye")
+                   ("hun" "latn" "hun-latn" "hun")
+                   ("ita" "latn" "ita-latn" "ita")
+                   ("kaz" "cyrl" "kaz-cyrl" "kaz")
+                   ("kat" "geor" "kat-geor" "kat")
+                   ("kir" "cyrl" "kir-cyrl" "kir")
+                   ("lav" "latn" "lav-latn" "lav")
+                   ("lit" "latn" "lit-latn" "lit")
+                   ("mnc" "mong" "mnc-mong" "mnc")
+                   ("ron" "latn" "ron-latn" "ron")
+                   ("rus" "cyrl" "rus-cyrl" "rus")
+                   ("srp" "cyrl" "srp-cyrl" "srp")
+                   ("swe" "latn" "swe-latn" "swe")
+                   ("tat" "cyrl" "tat-cyrl" "tat")
+                   ("tgk" "cyrl" "tgk-cyrl" "tgk")
+                   ("tur" "latn" "tur-latn" "tur")
+                   ("vie" "latn" "vie-latn" "vie")
+                   ("yid" "hebr" "yid-hebr" "yid")))
     (pcase-let ((`(,lang ,script ,phrase-ime ,file) entry))
       (let ((phrase (dpurge-field-config-for-field lang script 'phrase))
             (transcription (dpurge-field-config-for-field lang script 'transcription)))
         (should (equal (plist-get phrase :input-method) phrase-ime))
-        (should (equal (plist-get phrase :input-method-file) file))
         (should (equal (plist-get transcription :input-method) nil))))))
-
-(ert-deftest dpurge-vocabulary-ported-ime-files-exist ()
-  (dolist (file '("aze" "bul" "ces" "chu" "cop" "crh" "dan" "deu"
-                  "ell" "epo" "fin" "fra" "grc" "greek-polytonic"
-                  "hun" "hye" "ita" "kaz" "kat" "kir" "lav" "lit"
-                  "mnc" "ron" "rus" "srp" "sux" "sux-transcription"
-                  "swe" "tat" "tgk" "tur" "urd" "vie" "yid"))
-    (should (file-exists-p
-             (expand-file-name
-              (concat "../../src/dpurge/ime/" file ".el")
-              dpurge-test-directory)))))
 
 (ert-deftest dpurge-ime-config-has-no-duplicate-lang-script-keys ()
   (let ((seen nil))
@@ -325,17 +293,6 @@
       (let ((key (car entry)))
         (should (not (member key seen)))
         (push key seen)))))
-
-(ert-deftest dpurge-ime-config-references-existing-ime-files ()
-  (dolist (entry dpurge-vocabulary-language-config)
-    (let* ((fields (plist-get (cdr entry) :fields)))
-      (dolist (field-entry fields)
-        (let ((file (plist-get (cdr field-entry) :input-method-file)))
-          (when file
-            (should (file-exists-p
-                     (expand-file-name
-                      (concat "../../src/dpurge/ime/" file ".el")
-                      dpurge-test-directory)))))))))
 
 (ert-deftest dpurge-vocabulary-sumerian-phrase-field-configures-ime ()
   (with-temp-buffer
@@ -347,7 +304,7 @@
     (search-forward "𒀭")
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-sux"))))
+    (should (equal dpurge-field-current-input-method "sux-xsux"))))
 
 (ert-deftest dpurge-vocabulary-sumerian-transcription-field-configures-ime ()
   (with-temp-buffer
@@ -360,7 +317,7 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-sux-transcription"))))
+                   "sux-latn"))))
 
 (ert-deftest dpurge-vocabulary-urdu-phrase-field-configures-ime-and-direction ()
   (with-temp-buffer
@@ -373,7 +330,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-urd"))
+    (should (equal dpurge-field-current-input-method "urd-arab"))
     (should (equal bidi-paragraph-direction 'right-to-left))))
 
 (ert-deftest dpurge-vocabulary-urdu-transcription-field-configures-ime ()
@@ -387,7 +344,7 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-indic-postfix"))))
+                   "inc-latn"))))
 
 (ert-deftest dpurge-text-source-block-uses-phrase-ime ()
   (with-temp-buffer
@@ -398,7 +355,7 @@
     (run-hooks 'markdown-mode-hook)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "pyim"))))
+    (should (equal dpurge-field-current-input-method "cmn-hans"))))
 
 (ert-deftest dpurge-text-transcription-block-uses-transcription-ime ()
   (with-temp-buffer
@@ -409,7 +366,7 @@
     (run-hooks 'markdown-mode-hook)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
-    (should (equal dpurge-field-current-input-method "dpurge-zho-pinyin"))))
+    (should (equal dpurge-field-current-input-method "cmn-latn"))))
 
 (ert-deftest dpurge-text-translation-and-grammar-blocks-clear-ime ()
   (dolist (as '("translation" "grammar"))
@@ -431,7 +388,7 @@
     (run-hooks 'markdown-mode-hook)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "pyim"))))
+    (should (equal dpurge-field-current-input-method "cmn-hans"))))
 
 (ert-deftest dpurge-dialog-transcription-block-uses-transcription-ime ()
   (with-temp-buffer
@@ -442,7 +399,7 @@
     (run-hooks 'markdown-mode-hook)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
-    (should (equal dpurge-field-current-input-method "dpurge-zho-pinyin"))))
+    (should (equal dpurge-field-current-input-method "cmn-latn"))))
 
 (ert-deftest dpurge-dialog-translation-and-grammar-blocks-clear-ime ()
   (dolist (as '("translation" "grammar"))
@@ -466,11 +423,11 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "pyim"))
+    (should (equal dpurge-field-current-input-method "cmn-hans"))
     (search-forward "yuè… yuè…")
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
-    (should (equal dpurge-field-current-input-method "dpurge-zho-pinyin"))
+    (should (equal dpurge-field-current-input-method "cmn-latn"))
     (search-forward "im bardziej")
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'translation))
@@ -487,20 +444,20 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'question))
-    (should (equal dpurge-field-current-input-method "pyim"))
+    (should (equal dpurge-field-current-input-method "cmn-hans"))
     (search-forward "wèishénme")
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'question-transcription))
-    (should (equal dpurge-field-current-input-method "dpurge-zho-pinyin"))
+    (should (equal dpurge-field-current-input-method "cmn-latn"))
     (search-forward "因为")
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'answer))
-    (should (equal dpurge-field-current-input-method "pyim"))
+    (should (equal dpurge-field-current-input-method "cmn-hans"))
     (search-forward "yīnwèi")
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'answer-transcription))
-    (should (equal dpurge-field-current-input-method "dpurge-zho-pinyin"))))
+    (should (equal dpurge-field-current-input-method "cmn-latn"))))
 
 ;; S4: §8.2 Direction / IME tests for parallel blocks
 
@@ -523,7 +480,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-ara"))
+    (should (equal dpurge-field-current-input-method "ara-arab"))
     (should (equal bidi-paragraph-direction 'right-to-left))))
 
 (ert-deftest dpurge-parallel-arabic-transcription-field-is-forced-ltr ()
@@ -533,7 +490,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
-    (should (equal dpurge-field-current-input-method "dpurge-semitic-postfix"))
+    (should (equal dpurge-field-current-input-method "sem-latn"))
     (should (equal bidi-paragraph-direction 'left-to-right))))
 
 (ert-deftest dpurge-parallel-hebrew-transcription-field-is-forced-ltr ()
@@ -557,7 +514,7 @@
     ;; all assert the configured input-method too; this test previously
     ;; only checked field-state/direction, leaving a Latin-source IME
     ;; activation regression uncaught here specifically.
-    (should (equal dpurge-field-current-input-method "dpurge-fra"))))
+    (should (equal dpurge-field-current-input-method "fra-latn"))))
 
 (ert-deftest dpurge-parallel-translation-field-clears-ime ()
   ;; In an RTL-source parallel block, translation -> IME nil AND direction LTR (D5)
@@ -593,7 +550,7 @@
     (backward-char)
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-ara"))
+    (should (equal dpurge-field-current-input-method "ara-arab"))
     (should (equal bidi-paragraph-direction 'right-to-left))))
 
 (ert-deftest dpurge-parallel-dialog-arabic-transcription-field-is-forced-ltr ()
@@ -646,3 +603,13 @@
     (dpurge-markdown-update-block-mode)
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal bidi-paragraph-direction 'right-to-left))))
+
+(ert-deftest dpurge-ime-config-references-registered-ff-ime-methods ()
+  "Every input method named in the config is registered by `phraseforge-ime'."
+  (skip-unless (locate-library "phraseforge-ime"))
+  (require 'phraseforge-ime)
+  (dolist (entry dpurge-vocabulary-language-config)
+    (dolist (field-entry (plist-get (cdr entry) :fields))
+      (let ((method (plist-get (cdr field-entry) :input-method)))
+        (when method
+          (should (assoc method input-method-alist)))))))

@@ -8,10 +8,6 @@
 (require 'dpurge-lang-fonts)
 (require 'dpurge-schema-config)
 
-(defconst dpurge-field-directory
-  (file-name-directory (or load-file-name buffer-file-name default-directory))
-  "Directory containing `dpurge-fields.el'.")
-
 (defvar-local dpurge-field-block-type nil
   "Type of the structured block or document at point (e.g. `vocabulary').\nSet from a Markdown block header or a PhraseForge preamble.")
 
@@ -63,23 +59,6 @@ Set by `dpurge-phraseforge-mode' from the file preamble.")
     ((or 'answer-transcription 'question-transcription) 'transcription)
     (_ field)))
 
-(defun dpurge-field-load-input-method (file)
-  "Load input method implementation FILE from the local ime directory."
-  (when file
-    (load (expand-file-name (concat "ime/" file ".el") dpurge-field-directory)
-          nil t)))
-
-(defun dpurge-vocabulary-setup-cmn-phrase ()
-  "Configure shuangpin support for Mandarin phrase editing."
-  (when (featurep 'pyim)
-    (when (fboundp 'pyim-basedict-enable)
-      (pyim-basedict-enable))
-    (when (boundp 'pyim-default-scheme)
-      (setq-local pyim-default-scheme 'microsoft-shuangpin))))
-
-(defalias 'dpurge-vocabulary-setup-cmn-hans-phrase
-  #'dpurge-vocabulary-setup-cmn-phrase)
-
 (defun dpurge-field-activate-input-method (input-method)
   "Activate INPUT-METHOD if available, ignoring unsupported methods."
   (condition-case nil
@@ -109,15 +88,12 @@ Set by `dpurge-phraseforge-mode' from the file preamble.")
          (direction (or override-dir (plist-get config :direction)
                        (and translation-p 'left-to-right)))
          (input-method (plist-get field-config :input-method))
-         (input-method-file (plist-get field-config :input-method-file))
          (font (or (plist-get field-config :font)
                    (and (eq effective-field 'phrase)
                         (dpurge-lang-fonts-for-script script))))
          (setup-function (plist-get field-config :setup-function)))
     (when direction
       (setq-local bidi-paragraph-direction direction))
-    (when input-method-file
-      (dpurge-field-load-input-method input-method-file))
     (when (functionp setup-function)
       (funcall setup-function))
     (setq-local dpurge-field-current-input-method input-method)

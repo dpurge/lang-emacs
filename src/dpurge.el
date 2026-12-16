@@ -15,15 +15,7 @@
 (unless (package-installed-p 'markdown-mode)
   (package-refresh-contents)
   (package-install 'markdown-mode))
-(unless (package-installed-p 'pyim)
-  (package-refresh-contents)
-  (package-install 'pyim))
-(unless (package-installed-p 'pyim-basedict)
-  (package-refresh-contents)
-  (package-install 'pyim-basedict))
 (require 'markdown-mode)
-(require 'pyim nil t)
-(require 'pyim-basedict nil t)
 
 ;; (require 'chinese-wubi)
 ;; (register-input-method "chinese-wubi" "Chinese-GB" 'quail-use-package "wubi" "wubi")
@@ -49,9 +41,10 @@
 (add-to-list 'auto-mode-alist '("\\.md\\'" . markdown-mode))
 
 (add-to-list 'load-path (expand-file-name "~/.emacs.d/dpurge"))
-(add-to-list 'load-path (expand-file-name "~/.emacs.d/dpurge/ime"))
+(add-to-list 'load-path (expand-file-name "~/.emacs.d/ffime")) ; task install in ff-ime
 (add-to-list 'load-path (expand-file-name "~/.emacs.d/public"))
 
+(require 'phraseforge-ime)
 (require 'dpurge-lang)
 (custom-set-variables
  ;; custom-set-variables was added by Custom.

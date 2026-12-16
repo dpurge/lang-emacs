@@ -14,11 +14,11 @@ The active code in `src/` is split into a thin startup layer and a few feature m
 - `src/dpurge/dpurge-entries.el` — shared entry parsing, TAB field navigation, edit minor mode and lookup (no Markdown code)
 - `src/dpurge/dpurge-markdown-mode.el` — Markdown `{start-...}` block detection and the Markdown hooks/TAB on top of the shared code
 - `src/dpurge/dpurge-phraseforge-mode.el` — `dpurge-phraseforge-mode` for PhraseForge `*.ff` files (preamble-driven field/IME switching; vocabulary, inflection tables, dialog, text)
-- `src/dpurge/dpurge-ime-config.el` — language/script → field IME configuration
+- `src/dpurge/dpurge-ime-config.el` — language/script → field IME configuration; the input methods themselves come from the `ff-ime` repository (`phraseforge-ime`), ids are `<lang>-<script>` such as `ara-arab`, `cmn-hans`, `jpn-jpan`
 - `src/dpurge/dpurge-schema-config.el` — transition schemas for structured block types
 - `src/dpurge/dpurge-dictionary.el` — simple dictionary buffer and lookup stub
 
-Legacy files moved out of the active codepath are kept under `old/`.
+Legacy files moved out of the active codepath are kept under `old/` (the former `src/dpurge/ime/` is `old/ime/`).
 
 ## How startup works
 
@@ -42,12 +42,11 @@ It:
 - enables package management and MELPA
 - installs and requires `use-package`
 - installs and loads `markdown-mode`
-- installs and loads `pyim` / `pyim-basedict` when available
 - enables UTF-8 defaults
 - autoloads `markdown-mode`
 - associates `*.md` with `markdown-mode`
-- adds `~/.emacs.d/dpurge`, `~/.emacs.d/dpurge/ime`, and `~/.emacs.d/public` to `load-path`
-- requires `dpurge-lang`
+- adds `~/.emacs.d/dpurge`, `~/.emacs.d/ffime` and `~/.emacs.d/public` to `load-path`
+- requires `phraseforge-ime` (the input methods, from the `ff-ime` repository) and `dpurge-lang`
 
 This is the file that makes the feature code under `src/dpurge/` active.
 
@@ -425,7 +424,7 @@ The current code assumes your live Emacs uses symlinks under `~/.emacs.d/`, espe
 - `~/.emacs.d/init.el`
 - `~/.emacs.d/dpurge.el`
 - `~/.emacs.d/dpurge/`
-- `~/.emacs.d/dpurge/ime/`
+- `~/.emacs.d/ffime/` (the `ff-ime` repository, installed for development with `task install` there; it provides the input methods)
 - `~/.emacs.d/public/` when present
 
 It also assumes your main startup file loads `~/.emacs.d/init.el`.

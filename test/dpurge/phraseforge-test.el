@@ -37,7 +37,7 @@
     (should dpurge-field-edit-mode)
     (should (eq dpurge-field-block-type 'vocabulary))
     (should (eq dpurge-field-current-field-state 'phrase))
-    (should (equal dpurge-field-current-input-method "dpurge-ara"))
+    (should (equal dpurge-field-current-input-method "ara-arab"))
     (should (equal bidi-paragraph-direction 'right-to-left))))
 
 (ert-deftest dpurge-phraseforge-transcription-field-switches-ime ()
@@ -45,7 +45,7 @@
     (dpurge-test-ff-goto "kit")
     (should (eq dpurge-field-current-field-state 'transcription))
     (should (equal dpurge-field-current-input-method
-                   "dpurge-semitic-postfix"))))
+                   "sem-latn"))))
 
 (ert-deftest dpurge-phraseforge-grammar-field-has-no-ime ()
   (dpurge-test-with-ff-buffer "vocabulary" "كُتُبٌ {pl} [kutub] = książki\n"
@@ -170,7 +170,7 @@
           (should (eq dpurge-field-block-type ',(intern type)))
           (should (equal dpurge-field-block-as "source"))
           (should (eq dpurge-field-current-field-state 'phrase))
-          (should (equal dpurge-field-current-input-method "dpurge-ara"))
+          (should (equal dpurge-field-current-input-method "ara-arab"))
           (should (equal bidi-paragraph-direction 'right-to-left))
           (dpurge-test-ff-goto "سلا")
           (should (eq dpurge-field-current-field-state 'phrase))))

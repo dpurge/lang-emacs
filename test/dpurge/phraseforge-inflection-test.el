@@ -34,7 +34,7 @@
 
 (ert-deftest dpurge-phraseforge-inflection-id-text-is-phrase ()
   (dpurge-test-with-inflection
-    (dpurge-test-field-is "=== كتا" 'phrase "dpurge-ara" 'right-to-left)
+    (dpurge-test-field-is "=== كتا" 'phrase "ara-arab" 'right-to-left)
     (should (eq dpurge-field-block-type 'inflection))))
 
 (ert-deftest dpurge-phraseforge-inflection-id-delimiters-have-no-state ()
@@ -54,9 +54,9 @@
 
 (ert-deftest dpurge-phraseforge-inflection-lemma-fields ()
   (dpurge-test-with-inflection
-    (dpurge-test-field-is "كتا" 'phrase "dpurge-ara" 'right-to-left)
+    (dpurge-test-field-is "كتا" 'phrase "ara-arab" 'right-to-left)
     (dpurge-test-field-is "{N" 'grammar nil)
-    (dpurge-test-field-is "[kit" 'transcription "dpurge-semitic-postfix")
+    (dpurge-test-field-is "[kit" 'transcription "sem-latn")
     (dpurge-test-field-is "= ksi" 'translation nil 'left-to-right)
     (dpurge-test-field-is "(uw" 'notes)))
 
@@ -71,7 +71,7 @@
 
 (ert-deftest dpurge-phraseforge-inflection-block-line-is-grammar-without-ime ()
   (dpurge-test-with-inflection
-    (dpurge-test-field-is "كتاب" 'phrase "dpurge-ara")
+    (dpurge-test-field-is "كتاب" 'phrase "ara-arab")
     (dpurge-test-field-is "## ind" 'grammar nil 'left-to-right)
     (dpurge-test-ff-goto "كتاب")
     (dpurge-test-no-state "##")
@@ -80,9 +80,9 @@
 
 (ert-deftest dpurge-phraseforge-inflection-form-fields ()
   (dpurge-test-with-inflection
-    (dpurge-test-field-is "كُتُ" 'phrase "dpurge-ara" 'right-to-left)
+    (dpurge-test-field-is "كُتُ" 'phrase "ara-arab" 'right-to-left)
     (dpurge-test-field-is "{p" 'grammar nil)
-    (dpurge-test-field-is "[kut" 'transcription "dpurge-semitic-postfix")
+    (dpurge-test-field-is "[kut" 'transcription "sem-latn")
     (dpurge-test-field-is "(no" 'notes)))
 
 (ert-deftest dpurge-phraseforge-inflection-form-has-no-translation-field ()
@@ -131,7 +131,7 @@
 (ert-deftest dpurge-phraseforge-inflection-lemma-after-block-line ()
   (dpurge-test-with-inflection
     (dpurge-test-field-is "= dom" 'translation nil 'left-to-right)
-    (dpurge-test-field-is "بيوت" 'phrase "dpurge-ara")
+    (dpurge-test-field-is "بيوت" 'phrase "ara-arab")
     (dpurge-test-ff-goto "[buy")
     (should (eq dpurge-field-current-field-state 'transcription))))
 
@@ -163,7 +163,7 @@
     (forward-line -1)
     (end-of-line)
     (dpurge-phraseforge-update-block-mode)
-    (should (equal dpurge-field-current-input-method "dpurge-ara"))
+    (should (equal dpurge-field-current-input-method "ara-arab"))
     (goto-char (point-min))
     (search-forward "// كتا")
     (dpurge-phraseforge-update-block-mode)
@@ -209,7 +209,7 @@
     (dpurge-test-tab)
     (should (equal (dpurge-test-line) "كتاب {N} []"))
     (should (eq dpurge-field-current-field-state 'transcription))
-    (should (equal dpurge-field-current-input-method "dpurge-semitic-postfix"))
+    (should (equal dpurge-field-current-input-method "sem-latn"))
     (insert "k")
     (dpurge-test-tab)
     (should (equal (dpurge-test-line) "كتاب {N} [k] = "))
@@ -315,10 +315,10 @@
       (should (eolp))
       (should (equal (dpurge-test-line) ""))
       (should (eq dpurge-field-current-field-state 'phrase))
-      (should (equal dpurge-field-current-input-method "dpurge-ara"))
+      (should (equal dpurge-field-current-input-method "ara-arab"))
       (dpurge-phraseforge-update-block-mode)
       (should (eq dpurge-field-current-field-state 'phrase))
-      (should (equal dpurge-field-current-input-method "dpurge-ara"))
+      (should (equal dpurge-field-current-input-method "ara-arab"))
       (delete-char -1))
     (should (equal (buffer-substring-no-properties (point-min) (point-max))
                    (concat (format dpurge-test-ff-preamble "inflection")
