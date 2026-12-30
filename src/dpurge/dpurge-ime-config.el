@@ -137,7 +137,7 @@
     (("fas" "arab")
      :direction right-to-left
      :fields ((phrase :input-method "fas-arab")
-              (transcription :input-method "sem-latn")
+              (transcription :input-method "fas-latn")
               (grammar :input-method nil)
               (translation :input-method nil)
               (notes :input-method nil)))
